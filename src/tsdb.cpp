@@ -2654,6 +2654,8 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
     // sources rather than to the number of points returned.
     struct Source {
         uint64_t series_id{};
+        int64_t min_timestamp{std::numeric_limits<int64_t>::max()};
+        int64_t max_timestamp{std::numeric_limits<int64_t>::min()};
         std::shared_ptr<const SeriesPoints> memtable;
         size_t mem_index{0};
         size_t mem_end{0};
@@ -2686,6 +2688,7 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
         std::priority_queue<Item, std::vector<Item>, ItemGreater> heap;
         int64_t start{};
         int64_t end{};
+        bool single_series_disjoint{false};
     };
 
     auto state = std::make_shared<StreamState>();
@@ -2700,21 +2703,35 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
         const auto series_it = shard_series.find(series_id);
         if (series_it != shard_series.end() && series_it->second) {
             auto source = std::make_shared<Source>();
-            source->series_id = series_id;
-            source->memtable = series_it->second;
-            source->mem_index = source->memtable->LowerBoundIndex(
+            const auto& memtable = series_it->second;
+            const size_t mem_index = memtable->LowerBoundIndex(
                 std::max(start, view.cutoff));
-            source->mem_end = source->memtable->LowerBoundIndex(end);
-            state->sources.push_back(std::move(source));
+            const size_t mem_end = memtable->LowerBoundIndex(end);
+            if (mem_index < mem_end) {
+                source->series_id = series_id;
+                source->memtable = memtable;
+                source->mem_index = mem_index;
+                source->mem_end = mem_end;
+                source->min_timestamp =
+                    (*memtable)[mem_index].point.timestamp_ms;
+                source->max_timestamp =
+                    (*memtable)[mem_end - 1].point.timestamp_ms;
+                state->sources.push_back(std::move(source));
+            }
         }
+        const int64_t effective_start = std::max(start, view.cutoff);
         for (const auto& sstable : view.sstables) {
+            if (effective_start >= end) break;
             if (sstable->shard_id != shard_id) continue;
             const auto entry_it = sstable->series.find(series_id);
             if (entry_it == sstable->series.end()) continue;
             const auto& entry = entry_it->second;
-            if (entry.max_timestamp < start || entry.min_timestamp >= end) continue;
+            if (entry.max_timestamp < effective_start ||
+                entry.min_timestamp >= end) continue;
             auto source = std::make_shared<Source>();
             source->series_id = series_id;
+            source->min_timestamp = std::max(entry.min_timestamp, effective_start);
+            source->max_timestamp = std::min(entry.max_timestamp, end - 1);
             source->file_end = entry.offset + entry.byte_length;
             source->file = std::make_unique<QueryReader>(
                 sstable->path, entry.offset, source->file_end);
@@ -2736,6 +2753,21 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
                 source->remaining = entry.point_count;
             }
             state->sources.push_back(std::move(source));
+        }
+    }
+    if (unique_series.size() == 1 && start < end) {
+        // Disjoint ranges avoid keeping every source active in the k-way merge.
+        std::sort(state->sources.begin(), state->sources.end(),
+                  [](const auto& left, const auto& right) {
+                      return left->min_timestamp < right->min_timestamp;
+                  });
+        state->single_series_disjoint = true;
+        for (size_t i = 1; i < state->sources.size(); ++i) {
+            if (state->sources[i - 1]->max_timestamp >=
+                state->sources[i]->min_timestamp) {
+                state->single_series_disjoint = false;
+                break;
+            }
         }
     }
 
@@ -2846,10 +2878,45 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
             return;
         }
     };
-    for (size_t i = 0; i < state->sources.size(); ++i) advance(i);
+    std::vector<std::optional<Item>> first_items;
+    if (state->single_series_disjoint) {
+        first_items.resize(state->sources.size());
+        for (size_t i = 0; i < state->sources.size(); ++i) {
+            advance(i);
+            if (!state->heap.empty()) {
+                first_items[i] = state->heap.top();
+                state->heap.pop();
+            }
+        }
+    } else {
+        for (size_t i = 0; i < state->sources.size(); ++i) advance(i);
+    }
 
     *cursor = std::make_unique<Cursor>(
-        [state, advance]() mutable -> std::optional<DataPoint> {
+        [state, advance, first_items = std::move(first_items),
+         source_index = size_t{0}]() mutable
+            -> std::optional<DataPoint> {
+            if (state->single_series_disjoint) {
+                while (source_index < state->sources.size()) {
+                    if (first_items[source_index]) {
+                        const Item best = *first_items[source_index];
+                        first_items[source_index].reset();
+                        advance(best.source);
+                        return DataPoint{best.series_id, best.timestamp,
+                                         best.value};
+                    }
+                    if (state->heap.empty()) {
+                        ++source_index;
+                        continue;
+                    }
+                    const Item best = state->heap.top();
+                    state->heap.pop();
+                    advance(best.source);
+                    return DataPoint{best.series_id, best.timestamp,
+                                     best.value};
+                }
+                return std::nullopt;
+            }
             if (state->heap.empty()) return std::nullopt;
             Item best = state->heap.top();
             state->heap.pop();

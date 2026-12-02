@@ -39,13 +39,25 @@ target_link_libraries(tsdb_recover PRIVATE tsdb)
 add_executable(tsdb_design_bench benchmarks/design.cpp)
 target_link_libraries(tsdb_design_bench PRIVATE tsdb)
 
+add_executable(tsdb_aggregate_bench benchmarks/aggregate.cpp)
+target_link_libraries(tsdb_aggregate_bench PRIVATE tsdb)
+
+add_executable(tsdb_recovery_wal_bench benchmarks/recovery_wal.cpp)
+target_link_libraries(tsdb_recovery_wal_bench PRIVATE tsdb)
+
 add_executable(tsdb_fault_test tests/fault_injection.cpp)
 target_link_libraries(tsdb_fault_test PRIVATE tsdb)
 
 enable_testing()
 add_test(NAME tsdb_tests COMMAND tsdb_tests)
 add_test(NAME tsdb_fault_test COMMAND tsdb_fault_test)
+add_test(NAME benchmark_aggregate_smoke
+  COMMAND tsdb_aggregate_bench 20 4 5 1)
+add_test(NAME benchmark_recovery_wal_smoke
+  COMMAND tsdb_recovery_wal_bench 10000)
 set_tests_properties(tsdb_tests tsdb_fault_test PROPERTIES TIMEOUT 180)
+set_tests_properties(benchmark_aggregate_smoke benchmark_recovery_wal_smoke
+  PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
   add_test(NAME benchmark_runner_tests

@@ -307,7 +307,7 @@ def main():
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--matrix", action="store_true",
                         help="run N/10 and N, and 1 vs T writers for mixed")
-    parser.add_argument("--timeout", type=int, default=3600,
+    parser.add_argument("--timeout", type=int, default=4600,
                         help="per-process seconds")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--sample-interval", type=float, default=10.0,

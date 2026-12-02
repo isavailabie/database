@@ -63,6 +63,24 @@ class BenchmarkRunnerTests(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--sample-interval") + 1], 0.25)
         self.assertEqual(cmd[cmd.index("--sample-csv") + 1], self.work / "samples.csv")
 
+    def test_default_timeout_allows_mixed_cleanup_grace_period(self):
+        timeouts = []
+
+        def invoke(command, log, timeout, cwd):
+            timeouts.append(timeout)
+            payload = self.mixed_payload()
+            Path(log).write_text(" ".join(f"{key}={value}" for key, value in payload.items()) + "\n")
+            return dict(status="pass", returncode=0, seconds=3600, log=str(log))
+
+        with patch.object(runner, "run", side_effect=invoke):
+            result = runner.execute(
+                "perf_mixed", runner.CASES["perf_mixed"], self.binary, self.work,
+                self.work / "mixed.log", 100, 4, 3600, 4600,
+                ingest_db=self.work / "existing-db")
+
+        self.assertEqual(result["status"], "pass")
+        self.assertEqual(timeouts, [4200])
+
     def test_write_percentiles_are_preserved_in_metrics(self):
         for case, data in (("perf_mixed", self.mixed_payload()),
                            ("perf_ingest", self.ingest_payload())):

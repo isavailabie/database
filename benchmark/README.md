@@ -30,6 +30,8 @@ python3 benchmark/runner.py --source "$PWD" --output "$PWD/build/eval-quick" --p
 
 `full` 对应作业的容量与持续时间要求，耗时较长（导入 + 混合 + 恢复，通常数小时），
 建议挂到后台执行。档位参数可用 `--points`、`--seconds`、`--repeat`、`--threads` 覆盖。
+混合阶段运行到设定时长后还需要最多 600 秒完成 drain；默认单进程超时留有这段清理时间。
+如手动设置 `--timeout`，full 档应至少设置为 4200 秒。
 
 ## 场景
 
@@ -42,6 +44,21 @@ python3 benchmark/runner.py --source "$PWD" --output "$PWD/build/eval-quick" --p
 | `perf_recover` | 写入后不 `Close` 直接退出，再测量重新打开耗时、重放 WAL 字节与恢复点数 |
 
 `--matrix` 会对性能场景额外跑 N/10 规模，并对混合场景额外跑单写线程，用于观察规模与并发的影响。
+
+## 正确性门槛
+
+性能结果只有在正确性测试通过后才有意义。运行性能评测前，先在干净的构建目录执行完整测试：
+
+```bash
+cmake -S . -B build/benchmark-check -DCMAKE_BUILD_TYPE=Release
+cmake --build build/benchmark-check -j1
+ctest --test-dir build/benchmark-check --output-on-failure
+```
+
+`tsdb_tests` 中的 `write_validation_contract` 覆盖同一序列跨批次和批次内部的时间戳回退、
+重复时间戳、过期边界前后（`timestamp < cutoff` 拒绝，等于边界允许）、失败批次整体不生效，
+以及失败后版本号、递增跟踪、查询结果和重启恢复状态不受污染；也检查并发写入同一序列时，
+按提交版本观察到的时间戳严格递增。测试失败时不要把相应性能结果报告为有效结果。
 
 局部调试：
 
@@ -71,6 +88,26 @@ python3 benchmark/runner.py --source "$PWD" --output "$PWD/build/eval-one" \
 
 报告应给出多轮重复的中位数和波动。吞吐包含驱动侧的数据生成与校验，峰值 RSS 为引擎进程整体
 （包括驱动批次、读取校验及混合延迟样本），磁盘占用为数据库目录下全部文件之和。
+
+## 诊断基准
+
+下列诊断场景补足正式性能套件没有单独区分的聚合与大 WAL 重放，不改变正式 benchmark 的
+工作负载、通过门槛或结果口径。它们只用于定位和复现，结果应单独标注。
+
+```bash
+cmake --build build/benchmark-check --target tsdb_aggregate_bench tsdb_recovery_wal_bench -j1
+build/benchmark-check/tsdb_aggregate_bench 1000 1000 100 5
+build/benchmark-check/tsdb_recovery_wal_bench 1000000
+```
+
+`tsdb_aggregate_bench` 参数依次是每序列点数、序列数、窗口毫秒数、重复次数。它会构造确定性数据，
+逐项验证 COUNT/SUM/MIN/MAX/AVG 的值、bucket 边界、序列及输出排序，再报告各操作的中位耗时、
+结果吞吐、进程峰值 RSS 和数据库大小。当前聚合 API 会物化非空 bucket 结果，因此大序列数/小窗口
+的结果集可能占用明显内存；这里的 RSS 包括导入、驱动与聚合阶段，不能当作聚合步骤的净增量。
+
+`tsdb_recovery_wal_bench` 在子进程中同步提交指定数量的单序列数据后异常退出，不主动 Flush/Close；
+父进程报告恢复前 WAL 字节数、重放字节数、Open 时间、恢复并逐点校验的总时间及点数。它是恢复压力
+诊断，与正式 `perf_recover` 的 100M 导入库（大部分数据已刷成 SST）分开报告。
 
 ## 设计级 A/B 对照
 

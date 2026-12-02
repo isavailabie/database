@@ -305,6 +305,87 @@ void TestReadViewAndExpiration(const std::filesystem::path& path) {
     AssertOk(engine->Close());
 }
 
+void TestExpirationDuringLongScan(const std::filesystem::path& path) {
+    const Options options{.shard_count = 1,
+                          .memtable_max_points = 20,
+                          .compaction_sstable_threshold = 2,
+                          .max_live_sstables = 32};
+    Status status;
+    auto engine = Engine::Open(path, options, &status);
+    AssertOk(status);
+    std::vector<DataPoint> initial;
+    for (int64_t timestamp = 0; timestamp < 100; ++timestamp) {
+        initial.push_back({1, timestamp, static_cast<double>(timestamp)});
+        initial.push_back({2, timestamp, static_cast<double>(timestamp)});
+    }
+    AssertOk(engine->WriteBatch(initial));
+    AssertOk(engine->Flush());
+
+    std::unique_ptr<Cursor> old_view;
+    AssertOk(engine->Scan({1, 2}, 0, 20000, &old_view));
+    const auto first = old_view->NextPoint();
+    CHECK(first && first->series_id == 1 && first->timestamp_ms == 0);
+
+    std::atomic<bool> failed{false};
+    std::thread writer([&] {
+        for (int64_t timestamp = 10000; timestamp < 10080; ++timestamp) {
+            const auto write = engine->WriteBatch({
+                {1, timestamp, static_cast<double>(timestamp)},
+                {2, timestamp, static_cast<double>(timestamp)}});
+            if (!write.ok) {
+                failed.store(true);
+                return;
+            }
+            if (timestamp % 10 == 0 && !engine->Flush().ok) {
+                failed.store(true);
+                return;
+            }
+        }
+    });
+    std::thread maintainer([&] {
+        for (int64_t cutoff = 101; cutoff <= 150; ++cutoff) {
+            if (!engine->ExpireBefore(cutoff).ok) {
+                failed.store(true);
+                return;
+            }
+            if (cutoff % 5 == 0 &&
+                (!engine->Compact().ok || !engine->GarbageCollect().ok)) {
+                failed.store(true);
+                return;
+            }
+        }
+    });
+    writer.join();
+    maintainer.join();
+    CHECK(!failed.load());
+
+    size_t old_count = 1;
+    int64_t previous_timestamp = first->timestamp_ms;
+    uint64_t previous_series = first->series_id;
+    while (const auto point = old_view->NextPoint()) {
+        CHECK(point->timestamp_ms > previous_timestamp ||
+              (point->timestamp_ms == previous_timestamp &&
+               point->series_id > previous_series));
+        CHECK(point->timestamp_ms < 100);
+        previous_timestamp = point->timestamp_ms;
+        previous_series = point->series_id;
+        ++old_count;
+    }
+    CHECK(old_count == initial.size());
+
+    std::unique_ptr<Cursor> current;
+    AssertOk(engine->Scan({1, 2}, 0, 20000, &current));
+    const auto current_points = Read(current.get());
+    CHECK(current_points.size() == 160);
+    for (size_t i = 0; i < current_points.size(); ++i) {
+        const int64_t expected_timestamp =
+            10000 + static_cast<int64_t>(i / 2);
+        CHECK(current_points[i].timestamp_ms == expected_timestamp);
+        CHECK(current_points[i].series_id == (i % 2 == 0 ? 1 : 2));
+    }
+    AssertOk(engine->Close());
+}
+
 void TestRecovery(const std::filesystem::path& path) {
     {
         Status status;
@@ -2315,6 +2396,56 @@ void TestDuplicateVersionDedup(const std::filesystem::path& path) {
     AssertOk(engine->Close());
 }
 
+void TestSingleSeriesDisjointScan(const std::filesystem::path& path) {
+    const Options options{.shard_count = 1,
+                          .memtable_max_points = 100000,
+                          .enable_background_compaction = false,
+                          .enable_background_gc = false};
+    Status status;
+    auto engine = Engine::Open(path, options, &status);
+    AssertOk(status);
+    for (int64_t first = 0; first < 40; first += 20) {
+        std::vector<DataPoint> batch;
+        for (int64_t timestamp = first; timestamp < first + 20; ++timestamp) {
+            batch.push_back({9, timestamp, static_cast<double>(timestamp)});
+        }
+        AssertOk(engine->WriteBatch(batch));
+        AssertOk(engine->Flush());
+    }
+    for (int64_t timestamp = 40; timestamp < 50; ++timestamp) {
+        AssertOk(engine->Put({9, timestamp, static_cast<double>(timestamp)}));
+    }
+
+    std::unique_ptr<Cursor> old_view;
+    AssertOk(engine->Scan({9}, 0, 100, &old_view));
+    AssertOk(engine->ExpireBefore(15));
+    const auto old_points = Read(old_view.get());
+    CHECK(old_points.size() == 50);
+    for (size_t i = 0; i < old_points.size(); ++i) {
+        CHECK(old_points[i].timestamp_ms == static_cast<int64_t>(i));
+    }
+
+    std::unique_ptr<Cursor> current;
+    AssertOk(engine->Scan({9}, 0, 100, &current));
+    const auto current_points = Read(current.get());
+    CHECK(current_points.size() == 35);
+    for (size_t i = 0; i < current_points.size(); ++i) {
+        const int64_t timestamp = 15 + static_cast<int64_t>(i);
+        CHECK(current_points[i].timestamp_ms == timestamp);
+        CHECK(current_points[i].value == static_cast<double>(timestamp));
+    }
+
+    std::unique_ptr<Cursor> partial;
+    AssertOk(engine->Scan({9}, 21, 29, &partial));
+    const auto first = partial->NextPoint();
+    CHECK(first && first->timestamp_ms == 21);
+    partial->Close();
+    EngineStats stats;
+    AssertOk(engine->GetStats(&stats));
+    CHECK(stats.active_read_views == 0);
+    AssertOk(engine->Close());
+}
+
 // A cursor opened before later writes keeps its own read view: the commit has to
 // copy the series buffer (COW) instead of appending to the snapshot's vector.
 void TestCowReadViewIsolation(const std::filesystem::path& path) {
@@ -3319,6 +3450,7 @@ int main(int argc, char** argv) {
         {"write_scan_atomic", [&] { TestWriteScanAndAtomicValidation(root / "atomic"); }},
         {"write_validation_contract", [&] { RunWithTimeout([&] { TestWriteValidationContract(root / "write_validation"); }); }},
         {"readview_expiration", [&] { TestReadViewAndExpiration(root / "views"); }},
+        {"expire_during_long_scan", [&] { RunWithTimeout([&] { TestExpirationDuringLongScan(root / "expire_long_scan"); }); }},
         {"recovery", [&] { TestRecovery(root / "recovery"); }},
         {"concurrent_group_commit", [&] { TestConcurrentGroupCommit(root / "group_commit"); }},
         {"queue_backpressure", [&] { RunWithTimeout([&] { TestQueueBackpressure(root / "queue"); }); }},
@@ -3367,6 +3499,7 @@ int main(int argc, char** argv) {
         {"vector_replay_dedup_accounting", [&] { RunWithTimeout([&] { TestVectorReplayDedupAndAccounting(root / "vector_replay_dedup"); }); }},
         {"vector_replay_flush_threshold", [&] { RunWithTimeout([&] { TestVectorReplayFlushThreshold(root / "vector_replay_flush"); }); }},
         {"duplicate_version_dedup", [&] { TestDuplicateVersionDedup(root / "version_dedup"); }},
+        {"single_series_disjoint_scan", [&] { TestSingleSeriesDisjointScan(root / "single_series_disjoint_scan"); }},
         {"cow_read_view_isolation", [&] { TestCowReadViewIsolation(root / "cow_view"); }},
         {"empty_dataset", [&] { TestEmptyDataset(root / "empty_dataset"); }},
         {"aggregate_buckets", [&] { TestAggregateBuckets(root / "aggregate_buckets"); }},
