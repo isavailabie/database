@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
+  <title id="title">正式 benchmark 场景和指标采集口径</title>
+  <desc id="desc">正式 benchmark 包含 1 亿点均匀和热点导入、两个 3600 秒 4 写 16 读混合场景，以及异常恢复。采集吞吐、延迟分位、RSS、磁盘、WAL 和错误。</desc>
+  <defs>
+    <style>text{font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif;fill:#172033}.h{font-size:22px;font-weight:700}.t{font-size:15px;font-weight:650}.s{font-size:13px;fill:#526176}.box{rx:13;stroke-width:1.5}</style>
+  </defs>
+  <rect width="1200" height="500" rx="18" fill="#f7f9fc"/>
+  <text x="34" y="44" class="h">正式 full workload：规模、分布、持续时间与指标</text>
+  <rect x="42" y="90" width="340" height="128" class="box" fill="#eaf2ff" stroke="#93b4fb"/>
+  <text x="64" y="122" class="t">均匀导入 · 100M 点</text><text x="64" y="151" class="s">10,000 Series · 批量追加</text><text x="64" y="174" class="s">计入最终 Flush / drain</text><text x="64" y="197" class="s">校验全量恢复点数</text>
+  <rect x="430" y="90" width="340" height="128" class="box" fill="#fff7e6" stroke="#f3c76b"/>
+  <text x="452" y="122" class="t">热点导入 · 100M 点</text><text x="452" y="151" class="s">10,000 普通 Series</text><text x="452" y="174" class="s">8 个热点 Series 承担 50% 点数</text><text x="452" y="197" class="s">计入最终 Flush / drain</text>
+  <rect x="818" y="90" width="340" height="128" class="box" fill="#e9f8f1" stroke="#8bd4ae"/>
+  <text x="840" y="122" class="t">异常恢复 · 100M 点</text><text x="840" y="151" class="s">不正常 Close 后重新 Open</text><text x="840" y="174" class="s">校验恢复点数与数据可读</text><text x="840" y="197" class="s">报告 Open、WAL 字节数</text>
+  <rect x="42" y="252" width="1116" height="86" class="box" fill="#f2edff" stroke="#b8a5f5"/>
+  <text x="64" y="283" class="t">两种已有 100M 点数据库上的持续混合负载，各运行 3,600 秒</text>
+  <text x="64" y="310" class="s">4 个 writer + 16 个 reader；均匀写入使用每 writer 100 Series，热点写入每 writer 2 Series；每次批量写 100 点</text>
+  <text x="64" y="330" class="s">reader 按 Series 轮换执行完整时间范围 Scan，同时统计读到的历史点以确认访问预载数据</text>
+  <text x="42" y="378" class="t">同时采集</text>
+  <rect x="42" y="398" width="168" height="58" rx="10" fill="#fff" stroke="#cbd5e1"/><text x="126" y="423" text-anchor="middle" class="t">写 / 扫吞吐</text><text x="126" y="444" text-anchor="middle" class="s">ops/s</text>
+  <rect x="230" y="398" width="168" height="58" rx="10" fill="#fff" stroke="#cbd5e1"/><text x="314" y="423" text-anchor="middle" class="t">p50 / p95 / p99</text><text x="314" y="444" text-anchor="middle" class="s">写延迟与扫描延迟</text>
+  <rect x="418" y="398" width="168" height="58" rx="10" fill="#fff" stroke="#cbd5e1"/><text x="502" y="423" text-anchor="middle" class="t">Peak RSS</text><text x="502" y="444" text-anchor="middle" class="s">包括驱动线程</text>
+  <rect x="606" y="398" width="168" height="58" rx="10" fill="#fff" stroke="#cbd5e1"/><text x="690" y="423" text-anchor="middle" class="t">磁盘 / WAL</text><text x="690" y="444" text-anchor="middle" class="s">目录文件字节</text>
+  <rect x="794" y="398" width="168" height="58" rx="10" fill="#fff" stroke="#cbd5e1"/><text x="878" y="423" text-anchor="middle" class="t">过程采样</text><text x="878" y="444" text-anchor="middle" class="s">默认每 10 秒</text>
+  <rect x="982" y="398" width="176" height="58" rx="10" fill="#fff" stroke="#cbd5e1"/><text x="1070" y="423" text-anchor="middle" class="t">错误计数</text><text x="1070" y="444" text-anchor="middle" class="s">非零则该场景失败</text>
+</svg>

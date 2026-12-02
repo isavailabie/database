@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="570" viewBox="0 0 1280 570" role="img" aria-labelledby="title desc">
+  <title id="title">时序数据库总体架构</title>
+  <desc id="desc">写入经校验、队列、协调器和 WAL 后分发到四个 Series 分片；数据刷入 SST，查询通过固定 ReadView 读取并返回 Cursor。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker>
+    <style>
+      text{font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif;fill:#172033}
+      .title{font-size:25px;font-weight:700}.label{font-size:16px;font-weight:650}.sub{font-size:13px;fill:#526176}
+      .line{stroke:#64748b;stroke-width:2.2;fill:none;marker-end:url(#arrow)}
+      .box{rx:13;stroke-width:1.6}
+    </style>
+  </defs>
+  <rect width="1280" height="570" rx="18" fill="#f7f9fc"/>
+  <text x="36" y="46" class="title">从请求到持久化：全局顺序与分片并行</text>
+  <text x="36" y="72" class="sub">CommitVersion 串行确定提交顺序；独立 Series 分片并行 apply；查询持有一致读取视图。</text>
+  <text x="38" y="119" class="label" fill="#2563eb">写入路径</text>
+  <rect x="36" y="137" width="142" height="70" class="box" fill="#eaf2ff" stroke="#93b4fb"/>
+  <text x="107" y="166" text-anchor="middle" class="label">写入线程</text><text x="107" y="188" text-anchor="middle" class="sub">Put / WriteBatch</text>
+  <rect x="214" y="137" width="154" height="70" class="box" fill="#fff7e6" stroke="#f3c76b"/>
+  <text x="291" y="166" text-anchor="middle" class="label">校验 + 背压</text><text x="291" y="188" text-anchor="middle" class="sub">顺序 / cutoff / 容量</text>
+  <rect x="404" y="137" width="142" height="70" class="box" fill="#fff7e6" stroke="#f3c76b"/>
+  <text x="475" y="166" text-anchor="middle" class="label">有界队列</text><text x="475" y="188" text-anchor="middle" class="sub">并发请求汇集</text>
+  <rect x="582" y="137" width="176" height="70" class="box" fill="#e9f8f1" stroke="#8bd4ae"/>
+  <text x="670" y="166" text-anchor="middle" class="label">提交协调器</text><text x="670" y="188" text-anchor="middle" class="sub">版本分配 + group commit</text>
+  <rect x="794" y="137" width="148" height="70" class="box" fill="#f2edff" stroke="#b8a5f5"/>
+  <text x="868" y="166" text-anchor="middle" class="label">全局 WAL</text><text x="868" y="188" text-anchor="middle" class="sub">完整批次 + fsync</text>
+  <path d="M178 172H208M368 172H398M546 172H576M758 172H788" class="line"/>
+
+  <text x="38" y="254" class="label" fill="#15803d">分片应用与持久化</text>
+  <rect x="794" y="272" width="148" height="48" class="box" fill="#eaf2ff" stroke="#93b4fb"/>
+  <text x="868" y="302" text-anchor="middle" class="label">按 series_id 路由</text>
+  <path d="M868 207V266" class="line"/>
+  <rect x="1000" y="251" width="112" height="56" class="box" fill="#eaf2ff" stroke="#93b4fb"/>
+  <rect x="1000" y="320" width="112" height="56" class="box" fill="#eaf2ff" stroke="#93b4fb"/>
+  <rect x="1000" y="389" width="112" height="56" class="box" fill="#eaf2ff" stroke="#93b4fb"/>
+  <rect x="1000" y="458" width="112" height="56" class="box" fill="#eaf2ff" stroke="#93b4fb"/>
+  <text x="1056" y="276" text-anchor="middle" class="label">Shard 0</text><text x="1056" y="296" text-anchor="middle" class="sub">MemTable</text>
+  <text x="1056" y="345" text-anchor="middle" class="label">Shard 1</text><text x="1056" y="365" text-anchor="middle" class="sub">MemTable</text>
+  <text x="1056" y="414" text-anchor="middle" class="label">Shard 2</text><text x="1056" y="434" text-anchor="middle" class="sub">MemTable</text>
+  <text x="1056" y="483" text-anchor="middle" class="label">Shard 3</text><text x="1056" y="503" text-anchor="middle" class="sub">MemTable</text>
+  <path d="M942 296H978M942 296L978 347M942 296L978 416M942 296L978 485" class="line"/>
+  <rect x="1151" y="314" width="104" height="104" class="box" fill="#e9f8f1" stroke="#8bd4ae"/>
+  <text x="1203" y="352" text-anchor="middle" class="label">全部 apply</text>
+  <text x="1203" y="376" text-anchor="middle" class="sub">后推进</text>
+  <text x="1203" y="397" text-anchor="middle" class="sub">visible_version</text>
+  <path d="M1112 279L1144 333M1112 348L1144 355M1112 417L1144 385M1112 486L1144 402" class="line"/>
+  <rect x="794" y="385" width="148" height="82" class="box" fill="#fff7e6" stroke="#f3c76b"/>
+  <text x="868" y="416" text-anchor="middle" class="label">Flush</text><text x="868" y="439" text-anchor="middle" class="sub">MemTable → SST</text><text x="868" y="457" text-anchor="middle" class="sub">发布 Manifest</text>
+  <path d="M868 320V379" class="line"/>
+  <rect x="582" y="385" width="176" height="82" class="box" fill="#f2edff" stroke="#b8a5f5"/>
+  <text x="670" y="416" text-anchor="middle" class="label">SST + Manifest</text><text x="670" y="439" text-anchor="middle" class="sub">按 Series 排列</text><text x="670" y="457" text-anchor="middle" class="sub">版本 / cutoff / 文件集</text>
+  <path d="M794 426H764" class="line"/>
+  <rect x="404" y="385" width="142" height="82" class="box" fill="#fceef0" stroke="#ef9aa4"/>
+  <text x="475" y="416" text-anchor="middle" class="label">Compaction + GC</text><text x="475" y="439" text-anchor="middle" class="sub">去重 / 过期过滤</text><text x="475" y="457" text-anchor="middle" class="sub">引用安全回收</text>
+  <path d="M582 426H552" class="line"/>
+  <rect x="36" y="385" width="142" height="82" class="box" fill="#eaf2ff" stroke="#93b4fb"/>
+  <text x="107" y="416" text-anchor="middle" class="label">Scan / Aggregate</text><text x="107" y="439" text-anchor="middle" class="sub">ReadView + Cursor</text><text x="107" y="457" text-anchor="middle" class="sub">读期间不持全局锁</text>
+  <path d="M404 426H184" class="line"/>
+  <text x="36" y="526" class="sub">全局 WAL 为默认路径；分片 WAL 是可选配置，不属于默认正式压测路径。</text>
+</svg>

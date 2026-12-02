@@ -3250,6 +3250,131 @@ std::set<std::string> SstFilesInManifest(const std::filesystem::path& db) {
     return names;
 }
 
+std::vector<size_t> SstableLevelsInManifest(const std::filesystem::path& db) {
+    std::ifstream in(db / "MANIFEST");
+    CHECK(in.is_open());
+    std::vector<size_t> levels;
+    std::string line;
+    std::getline(in, line);
+    while (std::getline(in, line)) {
+        if (line.rfind("WAL_", 0) == 0 || line.rfind("COVERED ", 0) == 0 ||
+            line.rfind("CHECKSUM ", 0) == 0) {
+            continue;
+        }
+        std::istringstream row(line);
+        size_t index = 0;
+        std::string file;
+        CHECK(static_cast<bool>(row >> index >> file));
+        size_t level = 0;
+        if (row >> level) {
+            std::string extra;
+            CHECK(!(row >> extra));
+        }
+        levels.push_back(level);
+    }
+    return levels;
+}
+
+void RewriteManifestWithoutLevels(const std::filesystem::path& db) {
+    std::ifstream in(db / "MANIFEST");
+    CHECK(in.is_open());
+    std::string payload;
+    std::string line;
+    CHECK(static_cast<bool>(std::getline(in, line)));
+    payload += line + '\n';
+    while (std::getline(in, line)) {
+        if (line.rfind("CHECKSUM ", 0) == 0) continue;
+        if (line.rfind("WAL_", 0) != 0 && line.rfind("COVERED ", 0) != 0) {
+            std::istringstream row(line);
+            size_t index = 0;
+            std::string file;
+            CHECK(static_cast<bool>(row >> index >> file));
+            line = std::to_string(index) + " " + file;
+        }
+        payload += line + '\n';
+    }
+    in.close();
+    std::ofstream out(db / "MANIFEST", std::ios::trunc);
+    CHECK(out);
+    out << payload << "CHECKSUM " << Fnv1a(payload) << '\n';
+    out.close();
+    CHECK(out);
+}
+
+void TestCompactionLevelsSurviveRestart(const std::filesystem::path& path) {
+    const Options options{.shard_count = 1,
+                          .enable_background_compaction = false,
+                          .enable_background_gc = false};
+    Status status;
+    auto engine = Engine::Open(path, options, &status);
+    AssertOk(status);
+    for (int64_t timestamp = 0; timestamp < 8; ++timestamp) {
+        AssertOk(engine->Put({1, timestamp, static_cast<double>(timestamp)}));
+        AssertOk(engine->Flush());
+    }
+    AssertOk(engine->Compact());
+    CHECK(SstableLevelsInManifest(path) == std::vector<size_t>{1});
+    AssertOk(engine->Close());
+    engine.reset();
+
+    engine = Engine::Open(path, options, &status);
+    AssertOk(status);
+    CHECK(SstableLevelsInManifest(path) == std::vector<size_t>{1});
+    AssertOk(engine->Put({1, 8, 8.0}));
+    AssertOk(engine->Flush());
+    AssertOk(engine->Compact());
+    auto levels = SstableLevelsInManifest(path);
+    CHECK(levels.size() == 2);
+    CHECK(std::count(levels.begin(), levels.end(), 0) == 1);
+    CHECK(std::count(levels.begin(), levels.end(), 1) == 1);
+
+    AssertOk(engine->Put({1, 9, 9.0}));
+    AssertOk(engine->Flush());
+    AssertOk(engine->Compact());
+    levels = SstableLevelsInManifest(path);
+    CHECK(levels == std::vector<size_t>{2});
+    AssertOk(engine->Close());
+    engine.reset();
+
+    engine = Engine::Open(path, options, &status);
+    AssertOk(status);
+    levels = SstableLevelsInManifest(path);
+    CHECK(levels == std::vector<size_t>{2});
+    AssertOk(engine->Put({1, 10, 10.0}));
+    AssertOk(engine->Flush());
+    AssertOk(engine->Compact());
+    levels = SstableLevelsInManifest(path);
+    CHECK(levels.size() == 2);
+    CHECK(std::count(levels.begin(), levels.end(), 0) == 1);
+    CHECK(std::count(levels.begin(), levels.end(), 2) == 1);
+    AssertOk(engine->Put({1, 11, 11.0}));
+    AssertOk(engine->Flush());
+    AssertOk(engine->Compact());
+    levels = SstableLevelsInManifest(path);
+    CHECK(levels.size() == 2);
+    CHECK(std::count(levels.begin(), levels.end(), 1) == 1);
+    CHECK(std::count(levels.begin(), levels.end(), 2) == 1);
+    std::unique_ptr<Cursor> cursor;
+    AssertOk(engine->Scan({1}, 0, 12, &cursor));
+    const auto points = Read(cursor.get());
+    CHECK(points.size() == 12);
+    for (size_t i = 0; i < points.size(); ++i) {
+        CHECK(points[i].timestamp_ms == static_cast<int64_t>(i));
+        CHECK(points[i].value == static_cast<double>(i));
+    }
+    AssertOk(engine->Close());
+    engine.reset();
+
+    RewriteManifestWithoutLevels(path);
+    engine = Engine::Open(path, options, &status);
+    AssertOk(status);
+    AssertOk(engine->Compact());
+    CHECK(SstableLevelsInManifest(path) == std::vector<size_t>{1});
+    AssertOk(engine->Scan({1}, 0, 12, &cursor));
+    CHECK(Read(cursor.get()).size() == 12);
+    AssertOk(engine->Close());
+}
+
 // 查询持有旧文件时合并：被替换的输入当时无法 GC，原实现 Close 不做 GC、
 // 待删除列表只在内存中、Open 只清 *.tmp，这些文件会永久留在磁盘上。
 void TestOrphanSstablesReclaimed(const std::filesystem::path& path) {
@@ -3492,6 +3617,7 @@ int main(int argc, char** argv) {
         {"scan_gate_close_wakeup_stress", [&] { RunWithTimeout([&] { TestScanGateCloseWakeupStress(root / "scan_gate_stress"); }); }},
         {"sstable_checksum", [&] { TestSstableChecksum(root / "checksum"); }},
         {"cursor_outlives_engine", [&] { TestCursorOutlivesEngine(root / "cursor_lifetime"); }},
+        {"compaction_levels_survive_restart", [&] { TestCompactionLevelsSurviveRestart(root / "compaction_levels_survive_restart"); }},
         {"sharded_wal", [&] { TestShardedWal(root / "sharded_wal"); }},
         {"wal_separate_dir", [&] { TestWalOnSeparateDir(root / "wal_separate"); }},
         {"vector_append_order", [&] { TestVectorAppendOrder(root / "vector_append"); }},

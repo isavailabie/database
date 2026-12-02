@@ -1480,7 +1480,9 @@ struct Engine::Impl {
     }
 
     Status PublishManifestLocked(
-        const std::vector<std::filesystem::path>& files) {
+        const std::vector<std::filesystem::path>& files,
+        const std::vector<std::shared_ptr<SstableMetadata>>&
+            additional_metadata = {}) {
         const auto manifest_tmp = manifest_path.string() + ".tmp";
         {
             std::ofstream manifest(manifest_tmp, std::ios::trunc);
@@ -1499,10 +1501,28 @@ struct Engine::Impl {
                                      covered_commit_versions[shard_id]) +
                                  "\n";
             }
+            std::unordered_map<std::string, size_t> levels_by_path;
+            levels_by_path.reserve(sstable_metadata.size() +
+                                   additional_metadata.size());
+            const auto add_metadata = [&levels_by_path](const auto& metadata) {
+                for (const auto& sstable : metadata) {
+                    levels_by_path.insert_or_assign(
+                        sstable->path.lexically_normal().string(),
+                        sstable->level);
+                }
+            };
+            add_metadata(sstable_metadata);
+            add_metadata(additional_metadata);
             for (size_t i = 0; i < files.size(); ++i) {
+                const auto level_it =
+                    levels_by_path.find(files[i].lexically_normal().string());
+                if (level_it == levels_by_path.end()) {
+                    return Status::Error("missing SSTable level metadata");
+                }
                 manifest_text +=
                     std::to_string(i) + " " +
-                    std::filesystem::relative(files[i], root).string() + "\n";
+                    std::filesystem::relative(files[i], root).string() + " " +
+                    std::to_string(level_it->second) + "\n";
             }
             manifest << manifest_text;
             manifest << "CHECKSUM " << Checksum(manifest_text) << '\n';
@@ -1734,6 +1754,17 @@ struct Engine::Impl {
             }
             std::istringstream row(line);
             if (!(row >> shard_id >> file)) return Status::Error("invalid Manifest row");
+            size_t level = 0;
+            std::string level_text;
+            if (row >> level_text) {
+                std::istringstream level_in(level_text);
+                if (!(level_in >> level) ||
+                    level_in.peek() != std::char_traits<char>::eof()) {
+                    return Status::Error("invalid SSTable level in Manifest");
+                }
+                std::string extra;
+                if (row >> extra) return Status::Error("invalid Manifest row");
+            }
             const std::string filename = std::filesystem::path(file).filename().string();
             const std::string prefix = "shard-";
             size_t parsed_shard = shard_id;
@@ -1748,6 +1779,7 @@ struct Engine::Impl {
             std::shared_ptr<SstableMetadata> metadata;
             auto status = ReadSstableMetadata(root / file, parsed_shard, &metadata);
             if (!status.ok) return status;
+            metadata->level = level;
             sstable_metadata.push_back(metadata);
             for (const auto& [series_id, entry] : metadata->series) {
                 auto it = last_timestamps.find(series_id);
@@ -3241,7 +3273,8 @@ Status Engine::FlushLocked(bool incremental) {
     impl_->metadata_covered_commit_version = impl_->next_version - 1;
     impl_->current_files.insert(impl_->current_files.end(),
                                 new_files.begin(), new_files.end());
-    auto status = impl_->PublishManifestLocked(impl_->current_files);
+    auto status = impl_->PublishManifestLocked(impl_->current_files,
+                                               published_metadata);
     if (!status.ok) {
         impl_->RecordStorageError(status);
         return status;
