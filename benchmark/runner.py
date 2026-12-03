@@ -44,7 +44,7 @@ CASES = {
 IGNORED = {".git", ".workbuddy", "build", "bench-results", "__pycache__", ".venv", "out"}
 
 METRIC_FIELDS = [
-    "case", "phase", "points", "threads", "seconds", "repeat", "ops",
+    "case", "phase", "points", "batch_points", "threads", "seconds", "repeat", "ops",
     "ops_per_second", "p50_us", "p95_us", "p99_us", "rss_bytes", "disk_bytes",
     "wal_bytes",
 ]
@@ -115,7 +115,8 @@ def metrics_for(case, data):
                          p50_us=0.0, p95_us=0.0, p99_us=0.0, **common))
         return rows
     if case.startswith("perf_ingest"):
-        rows.append(dict(phase="write", ops=number(data, "points"),
+        rows.append(dict(phase="write", batch_points=number(data, "batch_points"),
+                         ops=number(data, "points"),
                          seconds=number(data, "seconds"),
                          ops_per_second=number(data, "throughput"),
                          p50_us=number(data, "write_p50_us"),
@@ -124,6 +125,7 @@ def metrics_for(case, data):
         ops = number(data, "recovered_points")
         seconds = number(data, "recovery_seconds")
         rows.append(dict(phase="recovery", ops=ops, seconds=seconds,
+                         batch_points=number(data, "batch_points"),
                          ops_per_second=rate(ops, seconds),
                          p50_us=0.0, p95_us=0.0, p99_us=0.0, **common))
         return rows
@@ -153,7 +155,8 @@ def command_for(case, spec, binary, work, size, threads, seconds,
                 db=None, sample_interval=10.0):
     db = db if db is not None else work / "db"
     if spec["kind"] == "ingest":
-        cmd = [binary["bench"], size, "--series", 10000, "--path", db]
+        cmd = [binary["bench"], size, "--series", 10000,
+               "--batch-points", 4000, "--path", db]
         if spec["hot"]:
             cmd += ["--hot-series", 8, "--hot-fraction", 0.5]
         return cmd, 3600
@@ -166,7 +169,8 @@ def command_for(case, spec, binary, work, size, threads, seconds,
             cmd += ["--hot"]
         return cmd, seconds + 600
     # recover: write without Close, then measure the reopen
-    return [binary["bench"], size, "--crash", "--path", db], 3600
+    return [binary["bench"], size, "--batch-points", 4000,
+            "--crash", "--path", db], 3600
 
 
 def read_payload(log):
@@ -180,9 +184,9 @@ def protocol_error(case, data, size):
         required = ("open_seconds", "recovered_points", "wal_bytes", "rss_bytes", "disk_bytes")
         positive = ("open_seconds", "recovered_points")
     elif case.startswith("perf_ingest"):
-        required = ("points", "seconds", "throughput", "recovered_points", "recovery_seconds",
+        required = ("points", "batch_points", "seconds", "throughput", "recovered_points", "recovery_seconds",
                     "rss_bytes", "disk_bytes", "write_p50_us", "write_p95_us", "write_p99_us")
-        positive = ("points", "seconds", "throughput", "recovery_seconds")
+        positive = ("points", "batch_points", "seconds", "throughput", "recovery_seconds")
     else:
         required = ("written", "seconds", "write_throughput", "scans", "scan_throughput",
                     "scan_errors", "write_errors", "initial_points", "historical_read_points",
@@ -249,7 +253,8 @@ def execute(case, spec, binary, work, log, size, threads, seconds, timeout,
         return result
     # 先异常退出，再校验全部恢复数据，不能以空探针扫描冒充成功。
     crash_log = log.with_name("crash.log")
-    failure = run([binary["bench"], size, "--crash", "--path", db],
+    failure = run([binary["bench"], size, "--batch-points", 4000,
+                   "--crash", "--path", db],
                   crash_log, timeout, work)
     if failure["status"] != "pass":
         return failure
@@ -261,7 +266,9 @@ def summarize(records, out):
     for record in records:
         for metric in record.get("metrics", []):
             rows.append(dict(case=record["case"], phase=metric["phase"],
-                             points=record["points"], threads=record["threads"],
+                             points=record["points"],
+                             batch_points=metric.get("batch_points", ""),
+                             threads=record["threads"],
                              seconds=metric["seconds"], repeat=record["repeat"],
                              ops=metric["ops"],
                              ops_per_second=metric["ops_per_second"],

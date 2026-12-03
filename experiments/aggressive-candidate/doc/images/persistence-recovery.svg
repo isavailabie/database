@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="510" viewBox="0 0 1200 510" role="img" aria-labelledby="title desc">
+  <title id="title">SST 与 Manifest 原子发布和恢复流程</title>
+  <desc id="desc">Flush 先写临时 SST 并同步，再重命名和同步目录，发布校验和 Manifest，更新 CURRENT，最后轮转 WAL。恢复读取 CURRENT、校验 Manifest 和 SST、重放 WAL 尾部。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker>
+    <style>text{font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif;fill:#172033}.h{font-size:22px;font-weight:700}.t{font-size:14px;font-weight:650}.s{font-size:12px;fill:#526176}.line{stroke:#64748b;stroke-width:2;fill:none;marker-end:url(#arrow)}.box{rx:12;stroke-width:1.5}</style>
+  </defs>
+  <rect width="1200" height="510" rx="18" fill="#f7f9fc"/>
+  <text x="32" y="42" class="h">文件发布顺序：先让新数据完整，再切换元数据引用</text>
+  <text x="38" y="86" class="t">Flush / Compaction 发布</text>
+  <rect x="38" y="106" width="160" height="66" class="box" fill="#eaf2ff" stroke="#93b4fb"/>
+  <text x="118" y="133" text-anchor="middle" class="t">写 SST.tmp</text><text x="118" y="154" text-anchor="middle" class="s">记录 + checksum</text>
+  <rect x="226" y="106" width="160" height="66" class="box" fill="#fff7e6" stroke="#f3c76b"/>
+  <text x="306" y="133" text-anchor="middle" class="t">同步临时文件</text><text x="306" y="154" text-anchor="middle" class="s">fsync file</text>
+  <rect x="414" y="106" width="160" height="66" class="box" fill="#fff7e6" stroke="#f3c76b"/>
+  <text x="494" y="133" text-anchor="middle" class="t">rename → .sst</text><text x="494" y="154" text-anchor="middle" class="s">同步 sst 目录</text>
+  <rect x="602" y="106" width="160" height="66" class="box" fill="#f2edff" stroke="#b8a5f5"/>
+  <text x="682" y="133" text-anchor="middle" class="t">写 Manifest.tmp</text><text x="682" y="154" text-anchor="middle" class="s">含文件集 + checksum</text>
+  <rect x="790" y="106" width="160" height="66" class="box" fill="#f2edff" stroke="#b8a5f5"/>
+  <text x="870" y="133" text-anchor="middle" class="t">同步并发布 Manifest</text><text x="870" y="154" text-anchor="middle" class="s">rename + sync root</text>
+  <rect x="978" y="106" width="180" height="66" class="box" fill="#e9f8f1" stroke="#8bd4ae"/>
+  <text x="1068" y="133" text-anchor="middle" class="t">更新 CURRENT</text><text x="1068" y="154" text-anchor="middle" class="s">完成后轮转 WAL</text>
+  <path d="M198 139H218M386 139H406M574 139H594M762 139H782M950 139H970" class="line"/>
+  <text x="38" y="221" class="t">重启恢复</text>
+  <rect x="38" y="244" width="190" height="76" class="box" fill="#eaf2ff" stroke="#93b4fb"/>
+  <text x="133" y="273" text-anchor="middle" class="t">读 CURRENT</text><text x="133" y="296" text-anchor="middle" class="s">确定有效 Manifest</text>
+  <rect x="267" y="244" width="210" height="76" class="box" fill="#f2edff" stroke="#b8a5f5"/>
+  <text x="372" y="273" text-anchor="middle" class="t">校验 Manifest</text><text x="372" y="296" text-anchor="middle" class="s">checksum / WAL_DIR / 文件集</text>
+  <rect x="516" y="244" width="210" height="76" class="box" fill="#e9f8f1" stroke="#8bd4ae"/>
+  <text x="621" y="273" text-anchor="middle" class="t">重建 SST 索引</text><text x="621" y="296" text-anchor="middle" class="s">流式读点，不加载全量数据</text>
+  <rect x="765" y="244" width="190" height="76" class="box" fill="#fff7e6" stroke="#f3c76b"/>
+  <text x="860" y="273" text-anchor="middle" class="t">重放未覆盖 WAL</text><text x="860" y="296" text-anchor="middle" class="s">校验完整记录和 checksum</text>
+  <rect x="994" y="244" width="164" height="76" class="box" fill="#eaf2ff" stroke="#93b4fb"/>
+  <text x="1076" y="273" text-anchor="middle" class="t">服务可用</text><text x="1076" y="296" text-anchor="middle" class="s">恢复版本与水位</text>
+  <path d="M228 282H259M477 282H508M726 282H757M955 282H986" class="line"/>
+  <rect x="38" y="365" width="1120" height="92" rx="13" fill="#fff1f2" stroke="#ef9aa4" stroke-width="1.5"/>
+  <text x="60" y="395" class="t">崩溃边界</text>
+  <text x="60" y="420" class="s">• WAL 最新段尾部不完整：截到最后一条完整记录；旧段损坏则拒绝启动。</text>
+  <text x="60" y="442" class="s">• SST 已 rename、Manifest 未发布：作为孤儿文件清理，已确认写入仍由 WAL 保留。</text>
+  <text x="635" y="420" class="s">• Manifest / SST checksum 错误或 SST 截断：拒绝打开，不把损坏数据伪装成空库。</text>
+  <text x="635" y="442" class="s">• WAL 只在 Manifest 覆盖持久化数据后轮转，因此旧日志不会先于数据索引被清除。</text>
+</svg>

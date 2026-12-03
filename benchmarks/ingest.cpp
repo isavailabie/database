@@ -37,6 +37,7 @@ uint64_t Unsigned(const std::string& text) {
 struct Args {
     size_t points{100000};
     uint64_t series{10000};
+    size_t batch_points{1000};
     uint64_t hot_series{0};
     double hot_fraction{0.0};
     std::filesystem::path path;
@@ -66,6 +67,8 @@ Args ParseArgs(int argc, char** argv) {
         const std::string flag = argv[index];
         if (flag == "--series") {
             args.series = Unsigned(value(&index));
+        } else if (flag == "--batch-points") {
+            args.batch_points = Unsigned(value(&index));
         } else if (flag == "--hot-series") {
             args.hot_series = Unsigned(value(&index));
         } else if (flag == "--hot-fraction") {
@@ -108,6 +111,10 @@ int Run(const Args& args) {
     }
     if (args.points == 0) {
         std::cerr << "points must be positive\n";
+        return 2;
+    }
+    if (args.batch_points == 0) {
+        std::cerr << "--batch-points must be positive\n";
         return 2;
     }
     if (args.keep) {
@@ -153,13 +160,13 @@ int Run(const Args& args) {
     std::vector<double> write_latencies_us;
     bench::LatencyReservoir write_reservoir;
     std::vector<tsdb::DataPoint> batch;
-    batch.reserve(1000);
+    batch.reserve(args.batch_points);
     uint64_t rng = 0x9e3779b97f4a7c15ULL;
 
     const auto started = bench::Clock::now();
     size_t submitted = 0;
     while (submitted < args.points) {
-        const size_t count = std::min<size_t>(1000, args.points - submitted);
+        const size_t count = std::min(args.batch_points, args.points - submitted);
         batch.clear();
         for (size_t i = 0; i < count; ++i) {
             rng ^= rng << 13;
@@ -201,6 +208,7 @@ int Run(const Args& args) {
         // No Close(): the committed records stay in the WAL for tsdb_recover.
         std::cout << "points=" << args.points << " series=" << args.series
                   << " hot_series=" << args.hot_series
+                  << " batch_points=" << args.batch_points
                   << " seconds=" << write_seconds
                   << " throughput="
                   << static_cast<double>(args.points) / write_seconds
@@ -297,6 +305,7 @@ int Run(const Args& args) {
         static_cast<double>(args.points) / write_seconds;
     std::cout << "points=" << args.points << " series=" << args.series
               << " hot_series=" << args.hot_series
+              << " batch_points=" << args.batch_points
               << " seconds=" << total_seconds << " throughput=" << throughput
               << " write_seconds=" << write_seconds
               << " write_throughput=" << write_throughput

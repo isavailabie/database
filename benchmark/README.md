@@ -37,13 +37,44 @@ python3 benchmark/runner.py --source "$PWD" --output "$PWD/build/eval-quick" --p
 
 | 场景 | 检查或测量的内容 |
 | --- | --- |
-| `perf_ingest` | 10000 条 Series 顺序追加导入；吞吐、峰值 RSS、磁盘占用、最终刷盘与重开恢复耗时 |
+| `perf_ingest` | 10000 条 Series 顺序追加导入；runner 每批 4000 点（可调）；吞吐、峰值 RSS、磁盘占用、最终刷盘与重开恢复耗时 |
 | `perf_ingest_hot` | 8 条热点 Series 承担 50% 写入时的导入表现 |
 | `perf_mixed` | 已有 N 点上 4 写 16 读；读写吞吐及 p50/p95/p99、维护计数、过程采样 |
 | `perf_mixed_hot` | 每个写线程只写 2 条 Series，压单分片热点路径 |
 | `perf_recover` | 写入后不 `Close` 直接退出，再测量重新打开耗时、重放 WAL 字节与恢复点数 |
 
 `--matrix` 会对性能场景额外跑 N/10 规模，并对混合场景额外跑单写线程，用于观察规模与并发的影响。
+
+`tsdb_bench` 命令行单独运行时默认仍为 1000 点/批；可用 `--batch-points 4000` 对比更大批次。
+runner 的 `perf_ingest` 与 `perf_recover` 显式使用 4000 点/批。`compare.py` 保持 1000 点/批，
+以兼容旧版本驱动并确保新旧代码的 A/B 输入完全一致。
+
+## 12 亿点容量与长稳压测
+
+`tsdb_capacity_bench` 是独立的长稳场景，按默认 10000 个 Series 均匀写入。它先导入
+8 亿点并报告导入秒数、平均写入条数/秒、每个整秒桶中的最高写入条数，以及单批次峰值
+速率；随后在 2 小时内均匀追加 4 亿点。若机器未能在设定时长内完成目标增量，程序以失败
+退出，避免把不足 12 亿点的结果当作验收通过。最后 Flush，并对前 100 个 Series 执行
+覆盖各自最近 10 万个时间戳的范围查询，默认重复 3 次，报告延迟 p50/p95/p99 和命中点数。
+
+```bash
+cmake -S . -B build/capacity -DCMAKE_BUILD_TYPE=Release
+cmake --build build/capacity --target tsdb_capacity_bench -j1
+build/capacity/tsdb_capacity_bench 800000000 400000000 7200 \
+  "$PWD/build/capacity/db-1p2b" --series 10000 --query-ids 100 \
+  --query-range 100000 --query-repeats 3 --batch-points 4000
+```
+
+输出中的 `initial_points_per_second` 是首阶段整体平均吞吐，`peak_one_second_points_per_second` 是
+首阶段按整秒分桶的最高吞吐，`peak_batch_points_per_second` 是单次 WriteBatch 的瞬时速率；
+报告时请区分这三个口径。`growth_seconds` 包含两小时节奏控制，`growth_points_per_second`
+为该阶段含等待的平均速率。查询为 100 个 ID 的一次联合范围扫描，每个 ID 覆盖其最近
+100000 个时间戳；因此命中点数约为 1000 万，而不是所有 ID 合计 10 万点。延迟包括打开
+游标与完整消费结果的时间。该场景需要约两小时运行，不属于 quick/full 的默认回归套件。
+
+该驱动直接新建并填充数据库，不会覆盖已有路径。数据规模、时长和查询规模可通过位置参数
+及 `--series`、`--query-ids`、`--query-range`、`--query-repeats`、`--batch-points` 调整；用于正式验收时保留
+上面的 800M / 400M / 7200 秒 / 100 / 100000 配置。
 
 ## 正确性门槛
 

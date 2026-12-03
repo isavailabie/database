@@ -22,7 +22,7 @@ class BenchmarkRunnerTests(unittest.TestCase):
         self.binary = {key: self.work / key for key in ("bench", "mixed", "recover")}
 
     def ingest_payload(self, points=100):
-        return dict(points=str(points), seconds="1", throughput=str(points),
+        return dict(points=str(points), batch_points="4000", seconds="1", throughput=str(points),
                     recovered_points=str(points), recovery_seconds="0.1",
                     rss_bytes="1000", disk_bytes="2000",
                     write_p50_us="10", write_p95_us="20", write_p99_us="30")

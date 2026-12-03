@@ -621,17 +621,29 @@ struct StreamingReader {
 };
 
 // 查询只解码已在 Open 时校验过的 SST；每源固定 8 KiB，不再逐字节计算 hash。
-class QueryReader {
+// 同一次 Scan 内的 series sources 共用 SST 文件描述符，减少多 ID 查询的 fd 数。
+class QueryFile {
 public:
-    QueryReader(const std::filesystem::path& path, uint64_t offset, uint64_t end)
-        : offset_(offset), end_(end) {
+    explicit QueryFile(const std::filesystem::path& path) {
         fd_ = ::open(path.c_str(), O_RDONLY);
         if (fd_ < 0) {
             throw std::system_error(errno, std::generic_category(), "open SST query");
         }
     }
+    ~QueryFile() { if (fd_ >= 0) ::close(fd_); }
+    QueryFile(const QueryFile&) = delete;
+    QueryFile& operator=(const QueryFile&) = delete;
+    int fd() const { return fd_; }
 
-    ~QueryReader() { ::close(fd_); }
+private:
+    int fd_{-1};
+};
+
+class QueryReader {
+public:
+    QueryReader(std::shared_ptr<QueryFile> file, uint64_t offset, uint64_t end)
+        : file_(std::move(file)), offset_(offset), end_(end) {}
+
     QueryReader(const QueryReader&) = delete;
     QueryReader& operator=(const QueryReader&) = delete;
 
@@ -688,7 +700,7 @@ private:
             std::min<uint64_t>(buffer_.size(), end_ - offset_));
         ssize_t count;
         do {
-            count = ::pread(fd_, buffer_.data(), length,
+            count = ::pread(file_->fd(), buffer_.data(), length,
                             static_cast<off_t>(offset_));
         } while (count < 0 && errno == EINTR);
         if (count < 0) {
@@ -701,7 +713,7 @@ private:
         size_ = static_cast<size_t>(count);
     }
 
-    int fd_{-1};
+    std::shared_ptr<QueryFile> file_;
     uint64_t offset_;
     uint64_t end_;
     size_t position_{0};
@@ -874,8 +886,16 @@ Cursor::~Cursor() {
     Close();
 }
 
+struct BatchSeriesStats {
+    uint64_t points{};
+    int64_t last_timestamp{};
+};
+
 struct PendingWrite {
     std::vector<DataPoint> points;
+    // Summarized once on the caller side and consumed after durable commit.
+    // This avoids repeated global hash-table updates for hot series.
+    std::unordered_map<uint64_t, BatchSeriesStats> series_stats;
     CommitVersion version{0};
     off_t wal_start{0};
     off_t wal_end{0};
@@ -1132,17 +1152,27 @@ struct Engine::Impl {
     // global mutex held, so no flush or expire can interleave with a commit.
     void DispatchGroup(const std::vector<std::shared_ptr<PendingWrite>>& group) {
         std::vector<std::shared_ptr<ShardFragment>> fragments(shards.size());
+        std::vector<size_t> fragment_sizes(shards.size(), 0);
+        for (const auto& request : group) {
+            for (const auto& [series_id, stats] : request->series_stats) {
+                fragment_sizes[ShardFor(series_id)] += stats.points;
+            }
+        }
+        for (size_t shard_id = 0; shard_id < fragments.size(); ++shard_id) {
+            if (!fragment_sizes[shard_id]) continue;
+            fragments[shard_id] = std::make_shared<ShardFragment>();
+            fragments[shard_id]->points.reserve(fragment_sizes[shard_id]);
+        }
         for (const auto& request : group) {
             for (const auto& point : request->points) {
                 const size_t shard_id = ShardFor(point.series_id);
-                if (!fragments[shard_id]) {
-                    fragments[shard_id] = std::make_shared<ShardFragment>();
-                }
                 fragments[shard_id]->points.push_back(
                     VersionedPoint{point, request->version});
-                last_timestamps[point.series_id] = point.timestamp_ms;
                 memtable_bytes += sizeof(DataPoint) + sizeof(CommitVersion);
-                ++hot_series_points[point.series_id];
+            }
+            for (const auto& [series_id, stats] : request->series_stats) {
+                last_timestamps[series_id] = stats.last_timestamp;
+                hot_series_points[series_id] += stats.points;
             }
         }
         size_t pending = 0;
@@ -2555,11 +2585,13 @@ Status Engine::WriteBatch(const std::vector<DataPoint>& points,
         return Status::Error("batch exceeds memtable capacity");
     }
     const size_t batch_bytes = points.size() * kPointBytes;
-    std::unordered_map<uint64_t, uint64_t> counts;
+    std::unordered_map<uint64_t, BatchSeriesStats> series_stats;
     for (const auto& point : points) {
-        if (++counts[point.series_id] > impl_->options.hot_series_point_limit) {
+        auto& stats = series_stats[point.series_id];
+        if (++stats.points > impl_->options.hot_series_point_limit) {
             return Status::Error("batch exceeds hot series capacity");
         }
+        stats.last_timestamp = point.timestamp_ms;
     }
     while (true) {
         if (impl_->closed || impl_->closing) return Status::Error("engine is closed");
@@ -2578,9 +2610,9 @@ Status Engine::WriteBatch(const std::vector<DataPoint>& points,
         // Copying the entire live-series map here costs O(series_count) per
         // batch (10000 allocations in the normal uniform workload).
         std::unordered_map<uint64_t, uint64_t> projected;
-        projected.reserve(counts.size());
-        for (const auto& [series, count] : counts) {
-            (void)count;
+        projected.reserve(series_stats.size());
+        for (const auto& [series, stats] : series_stats) {
+            (void)stats;
             const auto current = impl_->hot_series_points.find(series);
             projected.emplace(series, current == impl_->hot_series_points.end()
                                       ? 0 : current->second);
@@ -2596,8 +2628,9 @@ Status Engine::WriteBatch(const std::vector<DataPoint>& points,
                             impl_->options.max_memtable_bytes - batch_bytes ||
                         reserved_bytes > impl_->options.max_memtable_bytes -
                             batch_bytes - impl_->memtable_bytes;
-        for (const auto& [series, count] : counts) {
-            if (projected[series] > impl_->options.hot_series_point_limit - count) {
+        for (const auto& [series, stats] : series_stats) {
+            if (projected[series] >
+                impl_->options.hot_series_point_limit - stats.points) {
                 pressure = true;
             }
         }
@@ -2613,6 +2646,7 @@ Status Engine::WriteBatch(const std::vector<DataPoint>& points,
     }
     auto request = std::make_shared<PendingWrite>();
     request->points = points;
+    request->series_stats = std::move(series_stats);
     impl_->write_queue.push_back(request);
     // Lets the coordinator know how many writers a group can contain, so it
     // waits for them instead of committing one request per WAL fsync.
@@ -2728,6 +2762,9 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
     state->start = start;
     state->end = end;
 
+    // One descriptor per SST per Scan, shared by all selected series. Each
+    // QueryReader keeps its own byte range and buffer; pread is positionless.
+    std::unordered_map<const SstableMetadata*, std::shared_ptr<QueryFile>> query_files;
     std::set<uint64_t> unique_series(series_ids.begin(), series_ids.end());
     for (const auto series_id : unique_series) {
         const size_t shard_id = impl_->ShardFor(series_id);
@@ -2765,8 +2802,10 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
             source->min_timestamp = std::max(entry.min_timestamp, effective_start);
             source->max_timestamp = std::min(entry.max_timestamp, end - 1);
             source->file_end = entry.offset + entry.byte_length;
+            auto [file, inserted] = query_files.try_emplace(sstable.get());
+            if (inserted) file->second = std::make_shared<QueryFile>(sstable->path);
             source->file = std::make_unique<QueryReader>(
-                sstable->path, entry.offset, source->file_end);
+                file->second, entry.offset, source->file_end);
             if (sstable->encoding == kEncodedSstableMagic) {
                 // A range that covers the whole chunk decodes sequentially; only
                 // selective ranges pay for page traversal/seeking.

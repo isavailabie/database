@@ -45,6 +45,9 @@ target_link_libraries(tsdb_aggregate_bench PRIVATE tsdb)
 add_executable(tsdb_recovery_wal_bench benchmarks/recovery_wal.cpp)
 target_link_libraries(tsdb_recovery_wal_bench PRIVATE tsdb)
 
+add_executable(tsdb_capacity_bench benchmarks/capacity.cpp)
+target_link_libraries(tsdb_capacity_bench PRIVATE tsdb)
+
 add_executable(tsdb_fault_test tests/fault_injection.cpp)
 target_link_libraries(tsdb_fault_test PRIVATE tsdb)
 
