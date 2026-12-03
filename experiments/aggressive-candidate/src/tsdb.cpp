@@ -888,7 +888,9 @@ Cursor::~Cursor() {
 
 struct BatchSeriesStats {
     uint64_t points{};
+    int64_t first_timestamp{};
     int64_t last_timestamp{};
+    uint64_t projected_points{};
 };
 
 struct PendingWrite {
@@ -1052,35 +1054,32 @@ struct Engine::Impl {
         return view;
     }
 
-    Status ValidateBatch(const std::vector<DataPoint>& points) const {
+    Status ValidateBatch(
+        const std::vector<DataPoint>& points,
+        const std::unordered_map<uint64_t, BatchSeriesStats>& series_stats) const {
         if (points.empty()) return Status::Error("empty batch");
-        std::unordered_map<uint64_t, int64_t> last;
-        last.reserve(points.size());
-        for (const auto& pending : write_queue) {
-            for (const auto& point : pending->points) {
-                auto it = last.find(point.series_id);
-                if (it == last.end()) {
-                    last.emplace(point.series_id, point.timestamp_ms);
-                } else if (point.timestamp_ms > it->second) {
-                    it->second = point.timestamp_ms;
-                }
-            }
-        }
         for (const auto& point : points) {
             if (point.timestamp_ms < cutoff) {
                 return Status::Error("point is before expiration cutoff");
             }
-            auto [it, inserted] = last.emplace(point.series_id, point.timestamp_ms);
-            if (!inserted) {
-                if (point.timestamp_ms <= it->second) {
+        }
+        for (const auto& [series, stats] : series_stats) {
+            const auto committed = last_timestamps.find(series);
+            if (committed != last_timestamps.end() &&
+                stats.first_timestamp <= committed->second) {
+                return Status::Error("timestamp is not greater than last committed timestamp");
+            }
+        }
+        // Pending writes are already summarized by series. Compare their last
+        // timestamp with this batch's first timestamp instead of rescanning
+        // every pending point while holding the global write lock.
+        for (const auto& pending : write_queue) {
+            for (const auto& [series, pending_stats] : pending->series_stats) {
+                const auto current = series_stats.find(series);
+                if (current != series_stats.end() &&
+                    current->second.first_timestamp <= pending_stats.last_timestamp) {
                     return Status::Error("batch timestamps are not strictly increasing");
                 }
-                it->second = point.timestamp_ms;
-            }
-            const auto committed = last_timestamps.find(point.series_id);
-            if (committed != last_timestamps.end() &&
-                point.timestamp_ms <= committed->second) {
-                return Status::Error("timestamp is not greater than last committed timestamp");
             }
         }
         return Status::Ok();
@@ -2586,8 +2585,15 @@ Status Engine::WriteBatch(const std::vector<DataPoint>& points,
     }
     const size_t batch_bytes = points.size() * kPointBytes;
     std::unordered_map<uint64_t, BatchSeriesStats> series_stats;
+    series_stats.reserve(std::min(points.size(), impl_->options.hot_series_point_limit));
     for (const auto& point : points) {
-        auto& stats = series_stats[point.series_id];
+        auto [it, inserted] = series_stats.try_emplace(point.series_id);
+        auto& stats = it->second;
+        if (inserted) {
+            stats.first_timestamp = point.timestamp_ms;
+        } else if (point.timestamp_ms <= stats.last_timestamp) {
+            return Status::Error("batch timestamps are not strictly increasing");
+        }
         if (++stats.points > impl_->options.hot_series_point_limit) {
             return Status::Error("batch exceeds hot series capacity");
         }
@@ -2598,7 +2604,7 @@ Status Engine::WriteBatch(const std::vector<DataPoint>& points,
         if (!impl_->storage_error.ok) return impl_->storage_error;
         // Waits release the mutex: another writer or ExpireBefore can invalidate
         // this batch. Validate again before reserving capacity, not just once.
-        auto status = impl_->ValidateBatch(points);
+        auto status = impl_->ValidateBatch(points, series_stats);
         if (!status.ok) return status;
         if (impl_->write_queue.size() >= impl_->options.max_pending_batches) {
             FaultPoint("write_queue_wait");
@@ -2609,19 +2615,19 @@ Status Engine::WriteBatch(const std::vector<DataPoint>& points,
         // Only the candidate's series can violate its hot-series reservation.
         // Copying the entire live-series map here costs O(series_count) per
         // batch (10000 allocations in the normal uniform workload).
-        std::unordered_map<uint64_t, uint64_t> projected;
-        projected.reserve(series_stats.size());
-        for (const auto& [series, stats] : series_stats) {
-            (void)stats;
+        for (auto& [series, stats] : series_stats) {
             const auto current = impl_->hot_series_points.find(series);
-            projected.emplace(series, current == impl_->hot_series_points.end()
-                                      ? 0 : current->second);
+            stats.projected_points = current == impl_->hot_series_points.end()
+                                         ? 0
+                                         : current->second;
         }
         for (const auto& pending : impl_->write_queue) {
             reserved_bytes += pending->points.size() * kPointBytes;
-            for (const auto& point : pending->points) {
-                const auto found = projected.find(point.series_id);
-                if (found != projected.end()) ++found->second;
+            for (const auto& [series, pending_stats] : pending->series_stats) {
+                const auto found = series_stats.find(series);
+                if (found != series_stats.end()) {
+                    found->second.projected_points += pending_stats.points;
+                }
             }
         }
         bool pressure = impl_->memtable_bytes >
@@ -2629,7 +2635,8 @@ Status Engine::WriteBatch(const std::vector<DataPoint>& points,
                         reserved_bytes > impl_->options.max_memtable_bytes -
                             batch_bytes - impl_->memtable_bytes;
         for (const auto& [series, stats] : series_stats) {
-            if (projected[series] >
+            (void)series;
+            if (stats.projected_points >
                 impl_->options.hot_series_point_limit - stats.points) {
                 pressure = true;
             }

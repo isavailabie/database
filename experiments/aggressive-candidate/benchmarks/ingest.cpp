@@ -124,9 +124,10 @@ int Run(const Args& args) {
         std::filesystem::remove_all(args.path);
     }
 
+    const size_t memtable_max_points = 200000;
     tsdb::Status status;
     auto engine = tsdb::Engine::Open(
-        args.path, tsdb::Options{.shard_count = 4, .memtable_max_points = 400000, .wal_dir = args.wal_dir, .sharded_wal = args.sharded_wal},
+        args.path, tsdb::Options{.shard_count = 4, .memtable_max_points = memtable_max_points, .wal_dir = args.wal_dir, .sharded_wal = args.sharded_wal},
         &status);
     if (!status.ok || !engine) {
         std::cerr << status.message << '\n';
@@ -275,7 +276,7 @@ int Run(const Args& args) {
     const auto recovery_started = bench::Clock::now();
     status = tsdb::Status::Ok();
     auto reopened = tsdb::Engine::Open(
-        args.path, tsdb::Options{.shard_count = 4, .memtable_max_points = 400000, .wal_dir = args.wal_dir, .sharded_wal = args.sharded_wal},
+        args.path, tsdb::Options{.shard_count = 4, .memtable_max_points = memtable_max_points, .wal_dir = args.wal_dir, .sharded_wal = args.sharded_wal},
         &status);
     if (!status.ok || !reopened) {
         std::cerr << "recovery failed: " << status.message << '\n';

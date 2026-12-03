@@ -49,7 +49,8 @@ python3 benchmark/runner.py --source "$PWD" --output "$PWD/build/eval-quick" --p
 `--matrix` 会对性能场景额外跑 N/10 规模，并对混合场景额外跑单写线程，用于观察规模与并发的影响。
 
 本隔离候选将 runner 的 `perf_ingest` 与 `perf_recover` 批次设为 16000 点，并把
-`memtable_max_points` 从 100000 提到 400000。单独的 `tsdb_bench` 默认同样为 16000 点/批。
+导入/恢复/容量负载的 `memtable_max_points` 设为 200000；mixed 仍用 100000 点以控制查询路径的内存扫描范围。
+单独的 `tsdb_bench` 默认同样为 16000 点/批。
 `compare.py` 分别记录基线和候选的批次大小；点数、分布、线程与时长保持一致。
 这组设置是实验候选，主要观察吞吐、RSS、Flush/Compaction 次数和尾延迟，不作为已验证默认值。
 

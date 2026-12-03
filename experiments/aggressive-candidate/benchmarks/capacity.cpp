@@ -64,7 +64,7 @@ int Run(const Args& a) {
         throw std::runtime_error("database path already exists; refusing to overwrite it");
     tsdb::Status status;
     auto db = tsdb::Engine::Open(a.path,
-        tsdb::Options{.shard_count = 4, .memtable_max_points = 400000}, &status);
+        tsdb::Options{.shard_count = 4, .memtable_max_points = 200000}, &status);
     if (!status.ok || !db) throw std::runtime_error("open: " + status.message);
 
     std::vector<int64_t> clocks(a.series, 0);

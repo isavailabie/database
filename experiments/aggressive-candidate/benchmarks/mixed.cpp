@@ -175,7 +175,7 @@ int Run(const Args& args) {
     }
     tsdb::Status status;
     auto engine = tsdb::Engine::Open(
-        args.path, tsdb::Options{.shard_count = 4, .memtable_max_points = 400000,
+        args.path, tsdb::Options{.shard_count = 4, .memtable_max_points = 100000,
                                .wal_dir = args.wal_dir, .sharded_wal = args.sharded_wal}, &status);
     if (!status.ok || !engine) throw std::runtime_error("open: " + status.message);
     tsdb::EngineStats initial_stats;
