@@ -1,0 +1,47 @@
+{
+  "time": "2026-12-06T00:53:21.741194",
+  "reason": "User-authorized cleanup of verified duplicate recovery fixtures and superseded exploratory databases; raw logs retained.",
+  "free_bytes_before": 10450608128,
+  "removed": [
+    {
+      "path": "/home/gp3/codex-bench-65bc123/results/course-final-4cpu-20261205/uniform-crash-db",
+      "logical_bytes": 1413383990
+    },
+    {
+      "path": "/home/gp3/codex-bench-65bc123/results/course-final-4cpu-20261205/hot-crash-db",
+      "logical_bytes": 1436846534
+    },
+    {
+      "path": "/home/gp3/codex-bench-65bc123/results/course-final-4cpu-20261205/resource-crosscheck/uniform/db",
+      "logical_bytes": 1413382276
+    },
+    {
+      "path": "/home/gp3/codex-bench-65bc123/results/course-final-4cpu-20261205/resource-crosscheck/hot/db",
+      "logical_bytes": 1436847487
+    },
+    {
+      "path": "/home/gp3/codex-bench-65bc123/results/course-mixed-4cpu-20261205-220911/uniform-db",
+      "logical_bytes": 1522869671
+    },
+    {
+      "path": "/home/gp3/codex-bench-65bc123/results/batch-isolate-data-20261204-022321",
+      "logical_bytes": 1647552196
+    },
+    {
+      "path": "/home/gp3/codex-bench-65bc123/results/v2-ab-data-20261204-023353",
+      "logical_bytes": 1050167624
+    },
+    {
+      "path": "/home/gp3/codex-bench-65bc123/results/v2-v3-ab-data-20261204-024839",
+      "logical_bytes": 1098676208
+    }
+  ],
+  "retained": [
+    "course-final-4cpu-20261205/uniform-db",
+    "course-final-4cpu-20261205/hot-db",
+    "strict4-v3-v5-20261205-181300-data",
+    "capacity-v4-20261204-030214/candidate-db",
+    "capacity-v5-batch32k-4cpu-20261205-183000/candidate-db"
+  ],
+  "free_bytes_after": 21473873920
+}

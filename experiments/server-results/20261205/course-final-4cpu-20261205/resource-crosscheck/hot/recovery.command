@@ -1,0 +1,1 @@
+taskset -c 0-3 /home/gp3/v5-batch32k-build/tsdb_recover /home/gp3/codex-bench-65bc123/results/course-final-4cpu-20261205/resource-crosscheck/hot/db --series 10000 --hot-series 8 --expected-points 100000000 

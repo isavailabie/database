@@ -1,0 +1,23 @@
+	Command being timed: "taskset -c 0-3 /home/gp3/v5-batch32k-build/tsdb_bench 100000000 --series 10000 --batch-points 16000 --path /home/gp3/codex-bench-65bc123/results/course-16k-4cpu-20261206/hot-db --hot-series 8 --hot-fraction 0.5"
+	User time (seconds): 87.71
+	System time (seconds): 13.78
+	Percent of CPU this job got: 135%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:15.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 235384
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 446384
+	Voluntary context switches: 119216
+	Involuntary context switches: 6069
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 10069272
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

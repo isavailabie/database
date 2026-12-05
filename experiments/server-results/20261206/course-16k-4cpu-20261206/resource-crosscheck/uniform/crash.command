@@ -1,0 +1,1 @@
+taskset -c 0-3 /home/gp3/v5-batch32k-build/tsdb_bench 100000000 --series 10000 --batch-points 16000 --crash --path /home/gp3/codex-bench-65bc123/results/course-16k-4cpu-20261206/resource-crosscheck/uniform/db 

@@ -5,9 +5,6 @@
 混合场景通过 `--keep` 复用对应的均匀/热点导入库；不同规模、线程变体和轮次隔离。
 只选择 mixed 时会自动预载 N 点，导入失败则不运行该 mixed。
 
-服务器上进行基线/候选对照以及 12 亿点长稳测试的完整命令、运行顺序和结果回传要求，见
-[`实验运行手册`](../EXPERIMENT.md)。
-
 | 目录 | 用途 |
 | --- | --- |
 | `benchmark/` | 评测运行器，负责构建、执行、汇总 |
@@ -31,7 +28,7 @@ python3 benchmark/runner.py --source "$PWD" --output "$PWD/build/eval-quick" --p
 | standard | 10,000,000 | 600 s | 3 |
 | full | 100,000,000 | 3600 s | 1 |
 
-`full` 对应作业的容量与持续时间要求，耗时较长（导入 + 混合 + 恢复，通常数小时），
+`full` 覆盖作业的容量与持续时间要求，但默认 mixed 不主动执行过期清理，不能单独证明完整并发负载通过。耗时较长（导入 + 混合 + 恢复，通常数小时），
 建议挂到后台执行。档位参数可用 `--points`、`--seconds`、`--repeat`、`--threads` 覆盖。
 混合阶段运行到设定时长后还需要最多 600 秒完成 drain；默认单进程超时留有这段清理时间。
 如手动设置 `--timeout`，full 档应至少设置为 4200 秒。
@@ -40,7 +37,7 @@ python3 benchmark/runner.py --source "$PWD" --output "$PWD/build/eval-quick" --p
 
 | 场景 | 检查或测量的内容 |
 | --- | --- |
-| `perf_ingest` | 10000 条 Series 顺序追加导入；runner 每批 16000 点（可调）；吞吐、峰值 RSS、磁盘占用、最终刷盘与重开恢复耗时 |
+| `perf_ingest` | 10000 条 Series 顺序追加导入；runner 每批 4000 点（可调）；吞吐、峰值 RSS、磁盘占用、最终刷盘与重开恢复耗时 |
 | `perf_ingest_hot` | 8 条热点 Series 承担 50% 写入时的导入表现 |
 | `perf_mixed` | 已有 N 点上 4 写 16 读；读写吞吐及 p50/p95/p99、维护计数、过程采样 |
 | `perf_mixed_hot` | 每个写线程只写 2 条 Series，压单分片热点路径 |
@@ -48,11 +45,9 @@ python3 benchmark/runner.py --source "$PWD" --output "$PWD/build/eval-quick" --p
 
 `--matrix` 会对性能场景额外跑 N/10 规模，并对混合场景额外跑单写线程，用于观察规模与并发的影响。
 
-本隔离候选将 runner 的 `perf_ingest` 与 `perf_recover` 批次设为 16000 点，并把
-导入/恢复/容量负载的 `memtable_max_points` 设为 200000；mixed 仍用 100000 点以控制查询路径的内存扫描范围。
-单独的 `tsdb_bench` 默认同样为 16000 点/批。
-`compare.py` 分别记录基线和候选的批次大小；点数、分布、线程与时长保持一致。
-这组设置是实验候选，主要观察吞吐、RSS、Flush/Compaction 次数和尾延迟，不作为已验证默认值。
+`tsdb_bench` 命令行单独运行时默认仍为 1000 点/批；可用 `--batch-points 4000` 对比更大批次。
+runner 的 `perf_ingest` 与 `perf_recover` 显式使用 4000 点/批。`compare.py` 保持 1000 点/批，
+以兼容旧版本驱动并确保新旧代码的 A/B 输入完全一致。
 
 ## 12 亿点容量与长稳压测
 
@@ -67,7 +62,7 @@ cmake -S . -B build/capacity -DCMAKE_BUILD_TYPE=Release
 cmake --build build/capacity --target tsdb_capacity_bench -j1
 build/capacity/tsdb_capacity_bench 800000000 400000000 7200 \
   "$PWD/build/capacity/db-1p2b" --series 10000 --query-ids 100 \
-  --query-range 100000 --query-repeats 3 --batch-points 16000
+  --query-range 100000 --query-repeats 3 --batch-points 4000
 ```
 
 输出中的 `initial_points_per_second` 是首阶段整体平均吞吐，`peak_one_second_points_per_second` 是
@@ -197,3 +192,74 @@ fsync、后台维护和温度漂移的影响；需要同时报告每轮结果，
 1 亿点库 60 分钟混合验收与收敛判据）见
 [`doc/性能优化-迭代-2026-11-25.md`](../doc/性能优化-迭代-2026-11-25.md)，
 原始指标为 `performance-results-round1-*.json`。每轮实验各自独立，不与上一轮混算。
+
+## 包含并发过期清理的课程验收
+
+`scripts/course_acceptance.py` 在 Linux 上串行运行均匀、热点两种分布，各自新建一亿点库，
+执行 3600 秒混合负载，再在独立一亿点库上执行不调用 Close 的退出与恢复验证。
+所有负载固定在逻辑 CPU 0–3；调用前须完成 Release 构建和 CTest，并确认本地 SSD 和足够空闲空间。
+
+```bash
+python3 scripts/course_acceptance.py \
+  --binary-dir "$PWD/build/release" --source "$PWD" \
+  --output "$PWD/results/course-new-run" --batch-points 16000
+```
+
+输出目录必须不存在。驱动接受 `--batch-points 16000` 或 `32000`，缺省 32000；每种配置使用独立新目录。
+需要 Python 3.9+、Linux/WSL2 的 taskset、/proc 与 GNU `/usr/bin/time`。主阶段均记录 OS 完整进程峰值 RSS。
+每项保存完整命令、日志、退出码、每五秒 `/proc` 资源记录、源码及程序哈希和逐项通过条件。
+低于 1 GiB 剩余空间或阶段超时会终止该阶段并记失败；结果缺失也不能记为通过。
+
+mixed 的 `--expire-interval 60` 每分钟尝试将截止时间戳增加 1。启动时统计历史数据中各截止范围
+的点数；仅在已成功写入点数不小于累计过期点数时执行清理，因此保留至少初始容量的有效点数。
+负载结束后逐序列扫描，验证数据未过期、时间戳严格递增、序列编号正确，且最终有效点数精确等于
+初始点数加成功写入点数减过期点数。最终核对不计入混合吞吐时间，但纳入进程峰值 RSS。
+该模式要求历史时间戳非负、初始过期边界不大于零，且新写入起点超过本轮所有过期边界。
+
+`results.json` 区分打开服务耗时 `open_seconds` 和包含全量点数核对的 `total_seconds`，
+分别检查 60 秒门槛；512 MiB 按 536870912 字节比较。每种完整长负载只有一轮，结果证明该轮
+是否达到验收门槛，不能据此声称统计上的稳定优势。故障注入以 CTest 的详细日志另行佐证。
+
+## 已有 12 亿点库的独立复核
+
+`tsdb_capacity_audit DB 100` 只适用于 `tsdb_capacity_bench` 的 10000 序列、最终 12 亿点确定性数据。
+它逐序列验证每个时间戳、序列号和数值，总计 12 亿点；再对 100 个 ID 的 `[20000,120000)`
+联合范围查询采样 100 次，每次必须完整返回 1000 万点，输出每次原始微秒延迟和经验 p50/p95/p99。
+需在其他性能负载结束后、同样的 CPU 0–3 限制下运行。全量核对已预热缓存，报告须注明此缓存状态。
+该复核没有重做两小时写入，不能替代或改写原始容量运行的耗时。
+
+原容量驱动默认只有三次查询；这些分位值描述三次样本，不足以说明稳定尾延迟。
+容量驱动的 `initial_seconds` 是初始写入循环耗时，不包含后来执行的最终 Flush，不能和导入驱动
+含最终刷盘/合并的 `seconds` 直接比较。
+
+`scripts/recovery_crosscheck.sh BINARY_DIR NEW_OUTPUT_DIR [16000|32000]`（缺省 32000） 在其他性能负载结束后，另建均匀、热点
+各一亿点库并执行异常退出与恢复。它使用 `/usr/bin/time -v` 独立记录整个进程生命周期的峰值 RSS，
+覆盖 `_exit` 和 Close 阶段；保留命令、原始输出及退出状态。这是资源测量的独立补测，和主验收的
+恢复结果分别保留，不能用较快的一次替换较慢或失败的一次。
+
+`tsdb_mixed_audit` 是混合测试后的独立值校验器。`scripts/audit_mixed_results.py --binary-dir DIR
+--suite RESULT_DIR --output NEW_DIR` 从主验收 JSON 读取参数，重建原始导入的确定性随机序列，
+逐点核对仍有效的历史数值，以及新写入点的时间戳、数值、批次完整性和四个写线程的实际进展。
+校验器每个原始点暂存两字节预期数值；该额外工作区只用于结束后的复核，不能算进混合吞吐，
+也不能用其内存值替代原始混合进程 RSS。`benchmark_mixed_audit_smoke` 覆盖均匀/热点正例，
+并要求错误的最终点数和过期边界被拒绝。
+
+混合负载的延迟蓄水池按线程分别抽样，合并后近似线程等权；各线程操作量不同时，它不是严格按全部
+操作加权的总体分位。`scan_max_us` 为保留样本中的最大值，不是全运行所有查询的绝对最大值。
+报告应称为抽样分位估计和样本最大值。容量复核的 100 次查询逐次完整记录，不使用蓄水池。
+
+## 完整补测流水线
+
+```bash
+bash scripts/complete_acceptance.sh BINARY_DIR SOURCE NEW_OUTPUT_DIR 16000 PREFLIGHT_DIR
+```
+
+第五个参数提供已通过的候选 CTest 预检记录；所有输出目录须新建。流水线依次运行一亿点完整验收、
+恢复资源补测、混合独立值校验、八亿加四亿点/7200 秒容量写入，以及十二亿点独立全量值校验与 100 次查询。
+将第四参数改为 32000 可独立执行另一配置，mixed 仍固定 100 点/批。
+`pipeline.exit=0` 表示程序和数据校验完成，不保证容量内存门槛通过；
+最终运行 `python3 scripts/verify_acceptance_results.py RESULT_DIR`，分别查看
+`course_100m_status`、`capacity_write_512MiB_status` 与 `capacity_1p2b_512MiB_status`。
+32k 历史容量证据没有 `capacity-run` 子目录，写入资源结果保留于原始容量日志，并按已观测峰值下界报告。
+
+完整结果一致性审计还读取 `baseline-check/ctest.log` 和 `ctest.exit`；如复用旧根目录回归，须同时保留明确的 `PROVENANCE.txt`，不得将其标为当前批次性能测试。

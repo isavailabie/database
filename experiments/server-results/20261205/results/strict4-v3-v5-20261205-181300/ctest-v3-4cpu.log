@@ -1,0 +1,20 @@
+Internal ctest changing into directory: /home/gp3/v3-baseline-build
+Test project /home/gp3/v3-baseline-build
+    Start 1: tsdb_tests
+1/7 Test #1: tsdb_tests .......................   Passed    3.88 sec
+    Start 2: tsdb_fault_test
+2/7 Test #2: tsdb_fault_test ..................   Passed    3.21 sec
+    Start 3: benchmark_aggregate_smoke
+3/7 Test #3: benchmark_aggregate_smoke ........   Passed    0.01 sec
+    Start 4: benchmark_recovery_wal_smoke
+4/7 Test #4: benchmark_recovery_wal_smoke .....   Passed    0.01 sec
+    Start 5: benchmark_runner_tests
+5/7 Test #5: benchmark_runner_tests ...........   Passed    0.11 sec
+    Start 6: benchmark_compare_tests
+6/7 Test #6: benchmark_compare_tests ..........   Passed    0.29 sec
+    Start 7: benchmark_design_smoke
+7/7 Test #7: benchmark_design_smoke ...........   Passed    0.16 sec
+
+100% tests passed, 0 tests failed out of 7
+
+Total Test time (real) =   7.68 sec

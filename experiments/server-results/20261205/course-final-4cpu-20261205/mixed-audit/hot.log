@@ -1,0 +1,2 @@
+COMMAND ["taskset", "-c", "0-3", "/home/gp3/v5-batch32k-build/tsdb_mixed_audit", "/home/gp3/codex-bench-65bc123/results/course-final-4cpu-20261205/hot-db", "1", "100000000", "10000", "60", "6252225", "65004800", "164404320"]
+verified_points=164404320 verified_historical_points=99399520 verified_appended_points=65004800 cutoff=60 writer0_points=16302900 writer1_points=16197300 writer2_points=16243400 writer3_points=16261200 rss_bytes=261246976

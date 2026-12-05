@@ -1,0 +1,1 @@
+points=100000000 series=10000 hot_series=0 batch_points=16000 seconds=64.4997 throughput=1.55039e+06 write_p50_us=3962.83 write_p95_us=57014.4 write_p99_us=80316.6 crash=1 path=/home/gp3/codex-bench-65bc123/results/course-16k-4cpu-20261206/resource-crosscheck/uniform/db

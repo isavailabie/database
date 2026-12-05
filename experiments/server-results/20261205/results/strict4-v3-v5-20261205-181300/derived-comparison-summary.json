@@ -1,0 +1,76 @@
+{
+  "uniform": {
+    "baseline": {
+      "throughput": {
+        "min": 1492830.0,
+        "median": 1547270.0,
+        "max": 1571720.0
+      },
+      "write_p99_us": {
+        "min": 72664,
+        "median": 73035,
+        "max": 73695.1
+      },
+      "rss_bytes": {
+        "min": 236593152,
+        "median": 237547520,
+        "max": 239620096
+      }
+    },
+    "candidate": {
+      "throughput": {
+        "min": 1569880.0,
+        "median": 1573940.0,
+        "max": 1574100.0
+      },
+      "write_p99_us": {
+        "min": 101138,
+        "median": 114201,
+        "max": 115270
+      },
+      "rss_bytes": {
+        "min": 211877888,
+        "median": 216870912,
+        "max": 237596672
+      }
+    },
+    "median_throughput_gain_percent": 1.7236810640676836
+  },
+  "hot": {
+    "baseline": {
+      "throughput": {
+        "min": 1760200.0,
+        "median": 1776330.0,
+        "max": 1823430.0
+      },
+      "write_p99_us": {
+        "min": 102070,
+        "median": 105841,
+        "max": 107893
+      },
+      "rss_bytes": {
+        "min": 216526848,
+        "median": 225316864,
+        "max": 227352576
+      }
+    },
+    "candidate": {
+      "throughput": {
+        "min": 1888500.0,
+        "median": 1889550.0,
+        "max": 2050680.0
+      },
+      "write_p99_us": {
+        "min": 132976,
+        "median": 145096,
+        "max": 157134
+      },
+      "rss_bytes": {
+        "min": 256417792,
+        "median": 291987456,
+        "max": 314105856
+      }
+    },
+    "median_throughput_gain_percent": 6.373815676141259
+  }
+}

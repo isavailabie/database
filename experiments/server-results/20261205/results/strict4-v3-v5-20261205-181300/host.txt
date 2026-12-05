@@ -1,0 +1,11 @@
+machine=Hygon C86-4G 7490; logical_cpus=256; affinity=0-3
+NAME="openEuler"
+VERSION="24.03 (LTS-SP1)"
+ID="openEuler"
+VERSION_ID="24.03"
+PRETTY_NAME="openEuler 24.03 (LTS-SP1)"
+ANSI_COLOR="0;31"
+
+               total        used        free      shared  buff/cache   available
+Mem:           251Gi       6.5Gi       189Gi        48Mi        57Gi       244Gi
+Swap:          4.0Gi        76Mi       3.9Gi

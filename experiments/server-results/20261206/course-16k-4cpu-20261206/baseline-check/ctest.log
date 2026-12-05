@@ -1,0 +1,249 @@
+Internal ctest changing into directory: /home/gp3/course-baseline-check-build
+UpdateCTestConfiguration  from :/home/gp3/course-baseline-check-build/DartConfiguration.tcl
+UpdateCTestConfiguration  from :/home/gp3/course-baseline-check-build/DartConfiguration.tcl
+Test project /home/gp3/course-baseline-check-build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: tsdb_tests
+
+1: Test command: /home/gp3/course-baseline-check-build/tsdb_tests
+1: Working Directory: /home/gp3/course-baseline-check-build
+1: Test timeout computed to be: 180
+1: [1/77] latency_sampling ... ok (2 ms)
+1: [2/77] aggregate_invalid_output ... ok (4 ms)
+1: [3/77] timestamp_encoding ... ok (3 ms)
+1: [4/77] write_scan_atomic ... ok (1 ms)
+1: [5/77] write_validation_contract ... ok (20 ms)
+1: [6/77] readview_expiration ... ok (1 ms)
+1: [7/77] expire_during_long_scan ... ok (10 ms)
+1: [8/77] recovery ... ok (2 ms)
+1: [9/77] concurrent_group_commit ... ok (7 ms)
+1: [10/77] queue_backpressure ... ok (100 ms)
+1: [11/77] zero_queue_capacity ... ok (0 ms)
+1: [12/77] memtable_backpressure ... ok (10 ms)
+1: [13/77] hot_series_backpressure ... ok (10 ms)
+1: [14/77] oversized_hot_series_batch ... ok (10 ms)
+1: [15/77] oversized_memory_batch ... ok (10 ms)
+1: [16/77] current_rss_stats ... ok (1 ms)
+1: [17/77] aggregate_count_exact_type ... ok (2 ms)
+1: [18/77] expiration_version_accounting ... ok (10 ms)
+1: [19/77] manifest_failure_sticky ... ok (10 ms)
+1: [20/77] background_flush_failure_wakeup ... ok (10 ms)
+1: [21/77] close_queue_backpressure_wakeup ... ok (20 ms)
+1: [22/77] irreducible_sstable_pressure ... ok (10 ms)
+1: [23/77] sstable_pressure_high_threshold ... ok (10 ms)
+1: [24/77] negative_windows ... ok (2 ms)
+1: [25/77] incremental_flush ... ok (3 ms)
+1: [26/77] physical_expiration_gc ... ok (3 ms)
+1: [27/77] large_series_paging ... ok (6 ms)
+1: [28/77] large_series_streaming ... ok (44 ms)
+1: [29/77] flush_clears_memtable ... ok (2 ms)
+1: [30/77] compaction_merges ... ok (5 ms)
+1: [31/77] compaction_large_hot_series ... ok (398 ms)
+1: [32/77] compaction_overlapping_versions ... ok (34 ms)
+1: [33/77] compaction_read_failure ... ok (34 ms)
+1: [34/77] compaction_drops_expired ... ok (1 ms)
+1: [35/77] multi_level_compaction ... ok (21 ms)
+1: [36/77] negative_ts_recovery ... ok (5 ms)
+1: [37/77] gc_refcount ... ok (2 ms)
+1: [38/77] crash_recovery ... ok (4 ms)
+1: [39/77] crash_recovery_expire ... ok (3 ms)
+1: [40/77] torn_wal_tail ... ok (6 ms)
+1: [41/77] concurrent_compaction_stress ... ok (2006 ms)
+1: [42/77] page_index_selective_scan ... ok (3 ms)
+1: [43/77] expire_reclaims_idle_capacity ... ok (9 ms)
+1: [44/77] page_index_tail_narrow_scan ... ok (10 ms)
+1: [45/77] scan_gate_waiter_holds_no_view ... ok (111 ms)
+1: [46/77] scan_gate_close_wakes_waiter ... ok (111 ms)
+1: [47/77] scan_gate_close_wakeup_stress ... ok (51 ms)
+1: [48/77] sstable_checksum ... ok (3 ms)
+1: [49/77] cursor_outlives_engine ... ok (1 ms)
+1: [50/77] compaction_levels_survive_restart ... ok (11 ms)
+1: [51/77] sharded_wal ... ok (12 ms)
+1: [52/77] wal_separate_dir ... ok (9 ms)
+1: [53/77] vector_append_order ... ok (2 ms)
+1: [54/77] vector_replay_order ... ok (5 ms)
+1: [55/77] vector_replay_dedup_accounting ... ok (10 ms)
+1: [56/77] vector_replay_flush_threshold ... ok (10 ms)
+1: [57/77] duplicate_version_dedup ... ok (6 ms)
+1: [58/77] single_series_disjoint_scan ... ok (1 ms)
+1: [59/77] cow_read_view_isolation ... ok (2 ms)
+1: [60/77] empty_dataset ... ok (2 ms)
+1: [61/77] aggregate_buckets ... ok (2 ms)
+1: [62/77] extreme_timestamps ... ok (5 ms)
+1: [63/77] cow_vector_reallocation ... ok (2 ms)
+1: [64/77] aggregate_extreme_range ... ok (3 ms)
+1: [65/77] zigzag_boundaries ... ok (8 ms)
+1: [66/77] query_buffer_boundaries ... ok (6 ms)
+1: [67/77] query_legacy_sequential ... ok (2 ms)
+1: [68/77] cursor_releases_captures ... ok (0 ms)
+1: [69/77] query_releases_descriptors ... ok (2 ms)
+1: [70/77] query_truncated_read_is_error ... ok (10 ms)
+1: [71/77] aggregate_truncated_read_is_error ... ok (10 ms)
+1: [72/77] cow_same_shard_shared_series ... ok (1 ms)
+1: [73/77] orphan_sstables_reclaimed ... ok (10 ms)
+1: [74/77] missing_manifest_rejected ... ok (10 ms)
+1: [75/77] expire_prunes_write_tracking ... ok (10 ms)
+1: [76/77] stats_during_churn ... ok (94 ms)
+1: [77/77] idle_coordinator_sleeps ... ok (564 ms)
+1: all tests passed
+1/9 Test #1: tsdb_tests .........................   Passed    4.00 sec
+test 2
+    Start 2: tsdb_fault_test
+
+2: Test command: /home/gp3/course-baseline-check-build/tsdb_fault_test
+2: Working Directory: /home/gp3/course-baseline-check-build
+2: Test timeout computed to be: 180
+2: fault_stage=wal_before_sync mode=global_wal real_crashes=10
+2: fault_stage=wal_after_sync mode=global_wal real_crashes=10
+2: fault_stage=sstable_before_rename mode=global_wal real_crashes=10
+2: fault_stage=sstable_after_rename mode=global_wal real_crashes=10
+2: fault_stage=flush_after_manifest mode=global_wal real_crashes=10
+2: fault_stage=compaction_before_manifest mode=global_wal real_crashes=10
+2: fault_stage=compaction_after_manifest mode=global_wal real_crashes=10
+2: fault_stage=gc_before_delete mode=global_wal real_crashes=10
+2: fault_stage=gc_after_delete mode=global_wal real_crashes=10
+2: fault_stage=wal_before_sync mode=sharded_wal real_crashes=10
+2: fault_stage=wal_after_sync mode=sharded_wal real_crashes=10
+2: fault_stage=sstable_before_rename mode=sharded_wal real_crashes=10
+2: fault_stage=sstable_after_rename mode=sharded_wal real_crashes=10
+2: fault_stage=flush_after_manifest mode=sharded_wal real_crashes=10
+2: fault_stage=compaction_before_manifest mode=sharded_wal real_crashes=10
+2: fault_stage=compaction_after_manifest mode=sharded_wal real_crashes=10
+2: fault_stage=gc_before_delete mode=sharded_wal real_crashes=10
+2: fault_stage=gc_after_delete mode=sharded_wal real_crashes=10
+2: static_fault_injections=50 real_process_crashes=180 fault_injections=230
+2/9 Test #2: tsdb_fault_test ....................   Passed    4.22 sec
+test 3
+    Start 3: benchmark_aggregate_smoke
+
+3: Test command: /home/gp3/course-baseline-check-build/tsdb_aggregate_bench "20" "4" "5" "1"
+3: Working Directory: /home/gp3/course-baseline-check-build
+3: Test timeout computed to be: 60
+3: operation=count points=80 series=4 window_ms=5 repeats=1 results_per_run=16 median_seconds=4.769e-05 min_seconds=4.769e-05 max_seconds=4.769e-05 results_per_second=335500 rss_bytes=3653632 disk_bytes=1178
+3: operation=sum points=80 series=4 window_ms=5 repeats=1 results_per_run=16 median_seconds=2.741e-05 min_seconds=2.741e-05 max_seconds=2.741e-05 results_per_second=583729 rss_bytes=3653632 disk_bytes=1178
+3: operation=min points=80 series=4 window_ms=5 repeats=1 results_per_run=16 median_seconds=2.756e-05 min_seconds=2.756e-05 max_seconds=2.756e-05 results_per_second=580552 rss_bytes=3653632 disk_bytes=1178
+3: operation=max points=80 series=4 window_ms=5 repeats=1 results_per_run=16 median_seconds=2.483e-05 min_seconds=2.483e-05 max_seconds=2.483e-05 results_per_second=644382 rss_bytes=3653632 disk_bytes=1178
+3: operation=avg points=80 series=4 window_ms=5 repeats=1 results_per_run=16 median_seconds=2.474e-05 min_seconds=2.474e-05 max_seconds=2.474e-05 results_per_second=646726 rss_bytes=3653632 disk_bytes=1178
+3/9 Test #3: benchmark_aggregate_smoke ..........   Passed    0.01 sec
+test 4
+    Start 4: benchmark_recovery_wal_smoke
+
+4: Test command: /home/gp3/course-baseline-check-build/tsdb_recovery_wal_bench "10000"
+4: Working Directory: /home/gp3/course-baseline-check-build
+4: Test timeout computed to be: 60
+4: points=10000 wal_bytes=112114 wal_bytes_replayed=112114 recovered_points=10000 open_seconds=0.00255057 recovery_seconds=0.00292041 rss_bytes=4681728 disk_bytes=112114
+4/9 Test #4: benchmark_recovery_wal_smoke .......   Passed    0.02 sec
+test 5
+    Start 5: benchmark_runner_tests
+
+5: Test command: /usr/bin/python3.11 "-m" "unittest" "discover" "-s" "/home/gp3/codex-bench-65bc123/tests" "-p" "test_benchmark_runner.py" "-v"
+5: Working Directory: /home/gp3/course-baseline-check-build
+5: Test timeout computed to be: 10000000
+5: test_bad_preload_stops_mixed (test_benchmark_runner.BenchmarkRunnerTests.test_bad_preload_stops_mixed) ... ok
+5: test_default_timeout_allows_mixed_cleanup_grace_period (test_benchmark_runner.BenchmarkRunnerTests.test_default_timeout_allows_mixed_cleanup_grace_period) ... ok
+5: test_invalid_cli_is_rejected_before_creating_output (test_benchmark_runner.BenchmarkRunnerTests.test_invalid_cli_is_rejected_before_creating_output) ... ok
+5: test_main_does_not_run_mixed_after_ingest_protocol_failure (test_benchmark_runner.BenchmarkRunnerTests.test_main_does_not_run_mixed_after_ingest_protocol_failure) ... ok
+5: test_main_reuses_ingest_even_when_cases_listed_in_reverse_order (test_benchmark_runner.BenchmarkRunnerTests.test_main_reuses_ingest_even_when_cases_listed_in_reverse_order) ... ok
+5: test_mixed_command_keeps_corresponding_database_and_samples (test_benchmark_runner.BenchmarkRunnerTests.test_mixed_command_keeps_corresponding_database_and_samples) ... ok
+5: test_mixed_only_preloads_matching_hot_distribution (test_benchmark_runner.BenchmarkRunnerTests.test_mixed_only_preloads_matching_hot_distribution) ... ok
+5: test_mixed_with_existing_ingest_does_not_preload (test_benchmark_runner.BenchmarkRunnerTests.test_mixed_with_existing_ingest_does_not_preload) ... ok
+5: test_protocol_rejects_empty_error_and_nonfinite_results (test_benchmark_runner.BenchmarkRunnerTests.test_protocol_rejects_empty_error_and_nonfinite_results) ... ok
+5: test_recovery_requires_all_expected_points (test_benchmark_runner.BenchmarkRunnerTests.test_recovery_requires_all_expected_points) ... ok
+5: test_write_percentiles_are_preserved_in_metrics (test_benchmark_runner.BenchmarkRunnerTests.test_write_percentiles_are_preserved_in_metrics) ... ok
+5: 
+5: ----------------------------------------------------------------------
+5: Ran 11 tests in 0.020s
+5: 
+5: OK
+5/9 Test #5: benchmark_runner_tests .............   Passed    0.12 sec
+test 6
+    Start 6: benchmark_compare_tests
+
+6: Test command: /usr/bin/python3.11 "-m" "unittest" "discover" "-s" "/home/gp3/codex-bench-65bc123/tests" "-p" "test_benchmark_compare.py" "-v"
+6: Working Directory: /home/gp3/course-baseline-check-build
+6: Test timeout computed to be: 30
+6: test_all_numeric_metrics_reject_nonfinite_and_negative (test_benchmark_compare.BenchmarkCompareTests.test_all_numeric_metrics_reject_nonfinite_and_negative) ... ok
+6: test_all_required_metrics_are_mandatory (test_benchmark_compare.BenchmarkCompareTests.test_all_required_metrics_are_mandatory) ... ok
+6: test_alternating_ab_ba_and_unique_databases (test_benchmark_compare.BenchmarkCompareTests.test_alternating_ab_ba_and_unique_databases) ... ok
+6: test_append_keeps_small_requested_scale (test_benchmark_compare.BenchmarkCompareTests.test_append_keeps_small_requested_scale) ... ok
+6: test_case_scales_and_hot_distribution (test_benchmark_compare.BenchmarkCompareTests.test_case_scales_and_hot_distribution) ... ok
+6: test_dangling_output_or_data_symlinks_are_rejected (test_benchmark_compare.BenchmarkCompareTests.test_dangling_output_or_data_symlinks_are_rejected) ... ok
+6: test_design_recovery_scan_count_mode_and_repeats (test_benchmark_compare.BenchmarkCompareTests.test_design_recovery_scan_count_mode_and_repeats) ... ok
+6: test_even_repeat_median_and_mixed_throughput_direction (test_benchmark_compare.BenchmarkCompareTests.test_even_repeat_median_and_mixed_throughput_direction) ... ok
+6: test_execution_error_is_persisted (test_benchmark_compare.BenchmarkCompareTests.test_execution_error_is_persisted) ... ok
+6: test_existing_database_is_never_passed_to_destructive_ingest (test_benchmark_compare.BenchmarkCompareTests.test_existing_database_is_never_passed_to_destructive_ingest) ... ok
+6: test_existing_log_is_not_overwritten_or_executed (test_benchmark_compare.BenchmarkCompareTests.test_existing_log_is_not_overwritten_or_executed) ... ok
+6: test_existing_output_and_data_root_are_preserved (test_benchmark_compare.BenchmarkCompareTests.test_existing_output_and_data_root_are_preserved) ... ok
+6: test_failed_seed_never_starts_mixed (test_benchmark_compare.BenchmarkCompareTests.test_failed_seed_never_starts_mixed) ... ok
+6: test_fractional_counters_and_wrong_ingest_scale_are_rejected (test_benchmark_compare.BenchmarkCompareTests.test_fractional_counters_and_wrong_ingest_scale_are_rejected) ... ok
+6: test_invalid_cli_refuses_empty_duplicate_cases_and_sizes (test_benchmark_compare.BenchmarkCompareTests.test_invalid_cli_refuses_empty_duplicate_cases_and_sizes) ... ok
+6: test_measured_durations_rates_and_rss_must_be_positive (test_benchmark_compare.BenchmarkCompareTests.test_measured_durations_rates_and_rss_must_be_positive) ... ok
+6: test_medians_and_latency_speedup_and_rss_change (test_benchmark_compare.BenchmarkCompareTests.test_medians_and_latency_speedup_and_rss_change) ... ok
+6: test_metric_parser_preserves_large_integer_and_rejects_duplicates (test_benchmark_compare.BenchmarkCompareTests.test_metric_parser_preserves_large_integer_and_rejects_duplicates) ... ok
+6: test_missing_binary_does_not_create_output (test_benchmark_compare.BenchmarkCompareTests.test_missing_binary_does_not_create_output) ... ok
+6: test_mixed_preloads_each_database_in_ab_ba_order (test_benchmark_compare.BenchmarkCompareTests.test_mixed_preloads_each_database_in_ab_ba_order) ... ok
+6: test_mixed_requires_zero_errors_and_actual_preloaded_reads (test_benchmark_compare.BenchmarkCompareTests.test_mixed_requires_zero_errors_and_actual_preloaded_reads) ... ok
+6: test_narrow_command_uses_full_hot_points_scale (test_benchmark_compare.BenchmarkCompareTests.test_narrow_command_uses_full_hot_points_scale) ... ok
+6: test_narrow_success_validates_with_window_scan_points (test_benchmark_compare.BenchmarkCompareTests.test_narrow_success_validates_with_window_scan_points) ... ok
+6: test_narrow_summary_primary_metric_is_scan_seconds (test_benchmark_compare.BenchmarkCompareTests.test_narrow_summary_primary_metric_is_scan_seconds) ... ok
+6: test_narrow_validation_rejects_wrong_window_and_mode (test_benchmark_compare.BenchmarkCompareTests.test_narrow_validation_rejects_wrong_window_and_mode) ... ok
+6: test_nonzero_exit_saves_command_status_and_both_streams (test_benchmark_compare.BenchmarkCompareTests.test_nonzero_exit_saves_command_status_and_both_streams) ... ok
+6: test_overlapping_output_and_data_roots_are_rejected (test_benchmark_compare.BenchmarkCompareTests.test_overlapping_output_and_data_roots_are_rejected) ... ok
+6: test_percentiles_must_be_ordered_and_maximum_valid (test_benchmark_compare.BenchmarkCompareTests.test_percentiles_must_be_ordered_and_maximum_valid) ... ok
+6: test_protocol_failure_stops_before_candidate (test_benchmark_compare.BenchmarkCompareTests.test_protocol_failure_stops_before_candidate) ... ok
+6: test_same_or_separate_new_data_root_is_supported (test_benchmark_compare.BenchmarkCompareTests.test_same_or_separate_new_data_root_is_supported) ... ok
+6: test_successful_records_survive_later_failure (test_benchmark_compare.BenchmarkCompareTests.test_successful_records_survive_later_failure) ... ok
+6: test_timeout_saves_partial_bytes_or_text_and_status (test_benchmark_compare.BenchmarkCompareTests.test_timeout_saves_partial_bytes_or_text_and_status) ... ok
+6: 
+6: ----------------------------------------------------------------------
+6: Ran 32 tests in 0.196s
+6: 
+6: OK
+6/9 Test #6: benchmark_compare_tests ............   Passed    0.30 sec
+test 7
+    Start 7: benchmark_design_smoke
+
+7: Test command: /usr/bin/python3.11 "/home/gp3/codex-bench-65bc123/tests/test_benchmark_compare.py" "--design-binary" "/home/gp3/course-baseline-check-build/tsdb_design_bench"
+7: Working Directory: /home/gp3/course-baseline-check-build
+7: Test timeout computed to be: 60
+7: test_append (__main__.DesignSmokeTests.test_append) ... ok
+7: test_compact (__main__.DesignSmokeTests.test_compact) ... ok
+7: test_existing_paths_and_symlinks_are_preserved (__main__.DesignSmokeTests.test_existing_paths_and_symlinks_are_preserved) ... ok
+7: test_invalid_arguments_do_not_create_database (__main__.DesignSmokeTests.test_invalid_arguments_do_not_create_database) ... ok
+7: test_narrow (__main__.DesignSmokeTests.test_narrow) ... ok
+7: test_scan (__main__.DesignSmokeTests.test_scan) ... ok
+7: 
+7: ----------------------------------------------------------------------
+7: Ran 6 tests in 0.065s
+7: 
+7: OK
+7/9 Test #7: benchmark_design_smoke .............   Passed    0.18 sec
+test 8
+    Start 8: benchmark_mixed_expiration_smoke
+
+8: Test command: /usr/bin/python3.11 "/home/gp3/codex-bench-65bc123/tests/test_mixed_expiration.py" "--seed-binary" "/home/gp3/course-baseline-check-build/tsdb_bench" "--mixed-binary" "/home/gp3/course-baseline-check-build/tsdb_mixed_bench"
+8: Working Directory: /home/gp3/course-baseline-check-build
+8: Test timeout computed to be: 180
+8: expire_calls=3 expire_errors=0 expired_points=300 final_cutoff=3 verified_final_points=182700 seconds=3.01298 writers=4 readers=16 series_per_writer=2 written=83000 write_throughput=27547.4 scans=144334 scan_throughput=47904 scan_errors=0 scan_p50_us=58.94 scan_p95_us=250.039 scan_p99_us=10954.6 scan_max_us=61330 rss_bytes=23670784 disk_bytes=2508099 flush_count=1 compaction_count=0 obsolete_sstables=0 wal_bytes=0 visible_version=933 commits=833 wal_syncs=294 syncs_per_second=97.5777 points_per_commit=99.6399 engine_threads=7 write_errors=0 write_p50_us=12489.6 write_p95_us=33906.2 write_p99_us=45567.2 initial_points=100000 write_start_timestamp=1113 scanned_points=204626916 historical_read_points=144203616 current_rss_bytes=12460032 peak_rss_bytes=23670784
+8: expiration integration: PASS
+8/9 Test #8: benchmark_mixed_expiration_smoke ...   Passed    4.37 sec
+test 9
+    Start 9: benchmark_mixed_audit_smoke
+
+9: Test command: /usr/bin/python3.11 "/home/gp3/codex-bench-65bc123/tests/test_mixed_audit.py" "--seed-binary" "/home/gp3/course-baseline-check-build/tsdb_bench" "--mixed-binary" "/home/gp3/course-baseline-check-build/tsdb_mixed_bench" "--audit-binary" "/home/gp3/course-baseline-check-build/tsdb_mixed_audit"
+9: Working Directory: /home/gp3/course-baseline-check-build
+9: Test timeout computed to be: 180
+9: verified_points=1080400 verified_historical_points=997000 verified_appended_points=83400 cutoff=3 writer0_points=21800 writer1_points=20100 writer2_points=21100 writer3_points=20400 rss_bytes=14950400
+9: verified_points=1097684 verified_historical_points=997984 verified_appended_points=99700 cutoff=2 writer0_points=24600 writer1_points=24700 writer2_points=25000 writer3_points=25400 rss_bytes=14970880
+9: mixed value oracle integration: PASS
+9/9 Test #9: benchmark_mixed_audit_smoke ........   Passed   11.54 sec
+
+100% tests passed, 0 tests failed out of 9
+
+Total Test time (real) =  24.75 sec

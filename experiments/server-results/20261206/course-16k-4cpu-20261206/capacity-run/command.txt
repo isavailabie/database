@@ -1,0 +1,1 @@
+taskset -c 0-3 /home/gp3/v5-batch32k-build/tsdb_capacity_bench 800000000 400000000 7200 /home/gp3/codex-bench-65bc123/results/course-16k-4cpu-20261206/capacity-run/db --series 10000 --query-ids 100 --query-range 100000 --query-repeats 100 --batch-points 16000 

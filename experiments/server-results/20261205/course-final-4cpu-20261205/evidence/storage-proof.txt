@@ -1,0 +1,7 @@
+smartctl 7.3 2022-02-28 r5338 [x86_64-linux-6.6.0-99.0.0.102.oe2403sp1.x86_64] (local build)
+Copyright (C) 2002-22, Bruce Allen, Christian Franke, www.smartmontools.org
+
+Smartctl open device: /dev/sdc failed: Permission denied
+sudo: a password is required
+
+Operator observation: authenticated read-only sudo attempt rejected because gp3 is not in the sudoers file. Physical SSD model remains unverified.

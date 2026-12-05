@@ -1,0 +1,2 @@
+COMMAND ["taskset", "-c", "0-3", "/home/gp3/v5-batch32k-build/tsdb_bench", "100000000", "--series", "10000", "--batch-points", "32000", "--crash", "--path", "/home/gp3/codex-bench-65bc123/results/course-final-4cpu-20261205/hot-crash-db", "--hot-series", "8", "--hot-fraction", "0.5"]
+points=100000000 series=10000 hot_series=8 batch_points=32000 seconds=45.1496 throughput=2.21486e+06 write_p50_us=5430.49 write_p95_us=91590.7 write_p99_us=136001 crash=1 path=/home/gp3/codex-bench-65bc123/results/course-final-4cpu-20261205/hot-crash-db

@@ -1,0 +1,8 @@
+[ 50%] Built target tsdb
+[ 75%] Building CXX object CMakeFiles/tsdb_capacity_audit.dir/benchmarks/capacity_audit.cpp.o
+[100%] Linking CXX executable tsdb_capacity_audit
+[100%] Built target tsdb_capacity_audit
+[ 50%] Built target tsdb
+[ 75%] Building CXX object CMakeFiles/tsdb_mixed_audit.dir/benchmarks/mixed_audit.cpp.o
+[100%] Linking CXX executable tsdb_mixed_audit
+[100%] Built target tsdb_mixed_audit

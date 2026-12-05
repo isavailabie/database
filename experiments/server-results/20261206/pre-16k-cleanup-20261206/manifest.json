@@ -1,0 +1,16 @@
+{
+  "time": "2026-12-06T02:09:55.753624",
+  "before_free_bytes": 19008626688,
+  "removed": [
+    "/home/gp3/codex-bench-65bc123/results/ab-data-20261204-020434",
+    "/home/gp3/codex-bench-65bc123/results/ingest-100m-data-20261204-021220",
+    "/home/gp3/codex-bench-65bc123/results/v1-v2-100m-data-20261204-023716",
+    "/home/gp3/codex-bench-65bc123/results/v3-baseline-100m-20261205-171900/uniform-1-db",
+    "/home/gp3/codex-bench-65bc123/results/v3-baseline-100m-20261205-171900/uniform-2-db",
+    "/home/gp3/codex-bench-65bc123/results/v3-baseline-100m-20261205-171900/uniform-3-db",
+    "/home/gp3/codex-bench-65bc123/results/v3-baseline-100m-20261205-171900/hot-1-db",
+    "/home/gp3/codex-bench-65bc123/results/v3-baseline-100m-20261205-171900/hot-2-db",
+    "/home/gp3/codex-bench-65bc123/results/v3-baseline-100m-20261205-171900/hot-3-db"
+  ],
+  "after_free_bytes": 42234105856
+}

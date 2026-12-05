@@ -124,7 +124,9 @@ int Run(const Args& args) {
         std::filesystem::remove_all(args.path);
     }
 
-    const size_t memtable_max_points = 200000;
+    // v3 was the best 100M/16k configuration in the three-round comparison:
+    // keep the larger MemTable only for the 8-series hot workload.
+    const size_t memtable_max_points = args.hot_series > 0 ? 400000 : 200000;
     tsdb::Status status;
     auto engine = tsdb::Engine::Open(
         args.path, tsdb::Options{.shard_count = 4, .memtable_max_points = memtable_max_points, .wal_dir = args.wal_dir, .sharded_wal = args.sharded_wal},

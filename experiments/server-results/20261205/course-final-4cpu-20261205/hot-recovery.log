@@ -1,0 +1,2 @@
+COMMAND ["taskset", "-c", "0-3", "/home/gp3/v5-batch32k-build/tsdb_recover", "/home/gp3/codex-bench-65bc123/results/course-final-4cpu-20261205/hot-crash-db", "--series", "10000", "--hot-series", "8", "--expected-points", "100000000"]
+open_seconds=13.4609 total_seconds=22.2211 wal_bytes=399976 wal_bytes_replayed=399976 sstables=216 recovered_points=100000000 disk_bytes=1436782382 rss_bytes=128286720

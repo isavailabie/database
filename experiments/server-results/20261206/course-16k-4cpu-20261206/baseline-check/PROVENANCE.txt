@@ -1,0 +1,1 @@
+Shared legacy root-engine regression evidence from course-final-4cpu-20261205; root engine unchanged. Not a 16k or 32k performance result.

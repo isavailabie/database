@@ -29,6 +29,7 @@ uint64_t Unsigned(const std::string& text) {
 
 struct Args {
     size_t seconds{60};
+    size_t expire_interval{0};
     size_t writers{4};
     size_t readers{16};
     uint64_t series_per_writer{100};
@@ -56,7 +57,8 @@ Args ParseArgs(int argc, char** argv) {
     };
     for (; index < argc; ++index) {
         const std::string flag = argv[index];
-        if (flag == "--writers") args.writers = Unsigned(value(&index));
+        if (flag == "--expire-interval") args.expire_interval = Unsigned(value(&index));
+        else if (flag == "--writers") args.writers = Unsigned(value(&index));
         else if (flag == "--readers") args.readers = Unsigned(value(&index));
         else if (flag == "--series-per-writer") args.series_per_writer = Unsigned(value(&index));
         else if (flag == "--series") args.series = Unsigned(value(&index));
@@ -75,6 +77,8 @@ Args ParseArgs(int argc, char** argv) {
         else if (flag == "--sharded-wal") args.sharded_wal = true;
         else throw std::invalid_argument("未知参数: " + flag);
     }
+    if (args.expire_interval && (!args.keep || args.seconds / args.expire_interval > 1000000))
+        throw std::invalid_argument("expiration requires --keep and at most 1000000 steps");
     if (args.hot) args.series_per_writer = 2;
     if (!args.seconds || !args.writers || !args.readers || !args.series_per_writer || !args.series)
         throw std::invalid_argument("时长、线程数和序列数必须为正数");
@@ -185,6 +189,9 @@ int Run(const Args& args) {
     const uint64_t total_series = args.writers * args.series_per_writer;
     std::vector<uint64_t> query_series;
     uint64_t initial_points = 0;
+    std::vector<uint64_t> expiration_counts(args.expire_interval ? args.seconds / args.expire_interval + 1 : 0);
+    if (args.expire_interval && initial_stats.expiration_cutoff > 0)
+        throw std::runtime_error("expiration benchmark requires initial cutoff <= 0");
     int64_t write_start = std::max<int64_t>(0, initial_stats.expiration_cutoff);
     if (args.keep) {
         std::vector<uint64_t> candidates;
@@ -201,6 +208,11 @@ int Run(const Args& args) {
             bool populated = false;
             while (const auto point = cursor->NextPoint()) {
                 ++initial_points;
+                if (args.expire_interval) {
+                    if (point->timestamp_ms < 0) throw std::runtime_error("expiration benchmark requires nonnegative history");
+                    if (static_cast<uint64_t>(point->timestamp_ms) < expiration_counts.size())
+                        ++expiration_counts[static_cast<size_t>(point->timestamp_ms)];
+                }
                 populated = true;
                 if (point->timestamp_ms >= std::numeric_limits<int64_t>::max() - 100)
                     throw std::runtime_error("历史时间戳已无追加空间");
@@ -211,11 +223,17 @@ int Run(const Args& args) {
         if (!initial_points || initial_points < args.expected_points)
             throw std::runtime_error("已有库为空或恢复点数小于 --expected-points");
     }
+    if (args.expire_interval && write_start <= static_cast<int64_t>(expiration_counts.size()))
+        throw std::runtime_error("history timestamps must exceed expiration schedule");
     for (uint64_t i = 0; i < total_series; ++i) query_series.push_back((args.hot ? 0 : 1000) + i);
     std::sort(query_series.begin(), query_series.end());
     query_series.erase(std::unique(query_series.begin(), query_series.end()), query_series.end());
 
+    for (size_t i = 1; i < expiration_counts.size(); ++i) expiration_counts[i] += expiration_counts[i - 1];
     std::atomic<bool> stop{false};
+    uint64_t expire_calls = 0, expired_points = 0;
+    int64_t final_cutoff = std::max<int64_t>(0, initial_stats.expiration_cutoff);
+    std::atomic<uint64_t> expire_errors{0};
     std::atomic<uint64_t> written{0}, scans{0}, scan_errors{0}, write_errors{0};
     std::atomic<uint64_t> scanned_points{0}, historical_read_points{0};
     std::mutex stop_mutex;
@@ -231,6 +249,31 @@ int Run(const Args& args) {
     std::vector<std::thread> threads;
     const auto started = bench::Clock::now();
     Sampler sampler(*engine, args, started);
+
+    if (args.expire_interval) {
+        threads.emplace_back([&] {
+            try {
+                for (size_t step = 1; step < expiration_counts.size(); ++step) {
+                    std::unique_lock lock(stop_mutex);
+                    if (stop_cv.wait_until(lock, started + std::chrono::seconds(step * args.expire_interval),
+                                           [&] { return stop.load(); })) break;
+                    lock.unlock();
+                    const auto removed = expiration_counts[step - 1];
+                    // Keep at least the initial number of valid points throughout.
+                    if (written.load() < removed) continue;
+                    const auto result = engine->ExpireBefore(static_cast<int64_t>(step));
+                    if (!result.ok) throw std::runtime_error(result.message);
+                    ++expire_calls;
+                    expired_points = removed;
+                    final_cutoff = static_cast<int64_t>(step);
+                }
+            } catch (const std::exception& error) {
+                std::cerr << "expire: " << error.what() << '\n';
+                ++expire_errors;
+                request_stop();
+            }
+        });
+    }
 
     for (size_t writer_id = 0; writer_id < args.writers; ++writer_id) {
         threads.emplace_back([&, writer_id] {
@@ -301,9 +344,27 @@ int Run(const Args& args) {
     for (auto& thread : threads) thread.join();
     const double elapsed = bench::Seconds(bench::Clock::now() - started);
     sampler.Stop();
-    if (!sampler.ok() || write_errors.load() || scan_errors.load() || !written.load() || !scans.load() ||
+    if ((args.expire_interval && (!expire_calls || expire_errors.load())) || !sampler.ok() || write_errors.load() || scan_errors.load() || !written.load() || !scans.load() ||
         (args.keep && !historical_read_points.load()))
         throw std::runtime_error("混合负载失败或未读取已有数据");
+    uint64_t verified_final_points = 0;
+    if (args.expire_interval) {
+        for (const auto id : query_series) {
+            std::unique_ptr<tsdb::Cursor> cursor;
+            status = engine->Scan({id}, std::numeric_limits<int64_t>::min(),
+                                  std::numeric_limits<int64_t>::max(), &cursor);
+            if (!status.ok || !cursor) throw std::runtime_error("final scan failed");
+            int64_t last = std::numeric_limits<int64_t>::min();
+            while (const auto point = cursor->NextPoint()) {
+                if (point->timestamp_ms < final_cutoff || point->timestamp_ms <= last || point->series_id != id)
+                    throw std::runtime_error("final scan ordering or expiration mismatch");
+                last = point->timestamp_ms;
+                ++verified_final_points;
+            }
+        }
+        if (verified_final_points != initial_points + written.load() - expired_points)
+            throw std::runtime_error("final point count mismatch");
+    }
     status = engine->Close();
     if (!status.ok) throw std::runtime_error("close: " + status.message);
     tsdb::EngineStats stats;
@@ -325,7 +386,9 @@ int Run(const Args& args) {
     const double scan_throughput = static_cast<double>(scan_count) / elapsed;
     const auto commits = stats.visible_version - initial_stats.visible_version;
 
-    std::cout << "seconds=" << elapsed << " writers=" << args.writers << " readers=" << args.readers
+    std::cout << "expire_calls=" << expire_calls << " expire_errors=" << expire_errors.load()
+              << " expired_points=" << expired_points << " final_cutoff=" << final_cutoff
+              << " verified_final_points=" << verified_final_points << " seconds=" << elapsed << " writers=" << args.writers << " readers=" << args.readers
               << " series_per_writer=" << args.series_per_writer << " written=" << written_count
               << " write_throughput=" << write_throughput << " scans=" << scan_count
               << " scan_throughput=" << scan_throughput << " scan_errors=" << scan_errors.load()

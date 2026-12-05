@@ -1,0 +1,1 @@
+taskset -c 0-3 /home/gp3/v5-batch32k-build/tsdb_bench 100000000 --series 10000 --batch-points 32000 --crash --path /home/gp3/codex-bench-65bc123/results/course-final-4cpu-20261205/resource-crosscheck/hot/db --hot-series 8 --hot-fraction 0.5 

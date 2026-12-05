@@ -1,0 +1,4 @@
+[ 50%] Built target tsdb
+[ 75%] Building CXX object CMakeFiles/tsdb_mixed_bench.dir/benchmarks/mixed.cpp.o
+[100%] Linking CXX executable tsdb_mixed_bench
+[100%] Built target tsdb_mixed_bench

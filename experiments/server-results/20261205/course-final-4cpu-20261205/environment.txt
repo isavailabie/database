@@ -1,0 +1,68 @@
+2026-12-05T22:22:04+08:00
+Linux dase96 6.6.0-99.0.0.102.oe2403sp1.x86_64 #1 SMP Wed Jul  2 15:57:07 CST 2025 x86_64 x86_64 x86_64 GNU/Linux
+Architecture:                         x86_64
+CPU op-mode(s):                       32-bit, 64-bit
+Address sizes:                        48 bits physical, 48 bits virtual
+Byte Order:                           Little Endian
+CPU(s):                               256
+On-line CPU(s) list:                  0-255
+Vendor ID:                            HygonGenuine
+Model name:                           Hygon C86-4G 7490 64-core Processor
+CPU family:                           24
+Model:                                4
+Thread(s) per core:                   2
+Core(s) per socket:                   64
+Socket(s):                            2
+Stepping:                             1
+BogoMIPS:                             5400.38
+Flags:                                fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid amd_dcm aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpb hw_pstate ssbd ibrs ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 rdseed adx smap clflushopt sha_ni xsaveopt xsavec xgetbv1 xsaves clzero irperf xsaveerptr arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif v_spec_ctrl umip overflow_recov succor smca sm3 sm4
+Virtualization:                       AMD-V
+L1d cache:                            4 MiB (128 instances)
+L1i cache:                            4 MiB (128 instances)
+L2 cache:                             64 MiB (128 instances)
+L3 cache:                             512 MiB (32 instances)
+NUMA node(s):                         8
+NUMA node0 CPU(s):                    0-15,128-143
+NUMA node1 CPU(s):                    16-31,144-159
+NUMA node2 CPU(s):                    32-47,160-175
+NUMA node3 CPU(s):                    48-63,176-191
+NUMA node4 CPU(s):                    64-79,192-207
+NUMA node5 CPU(s):                    80-95,208-223
+NUMA node6 CPU(s):                    96-111,224-239
+NUMA node7 CPU(s):                    112-127,240-255
+Vulnerability Gather data sampling:   Not affected
+Vulnerability Itlb multihit:          Not affected
+Vulnerability L1tf:                   Not affected
+Vulnerability Mds:                    Not affected
+Vulnerability Meltdown:               Not affected
+Vulnerability Mmio stale data:        Not affected
+Vulnerability Reg file data sampling: Not affected
+Vulnerability Retbleed:               Mitigation; untrained return thunk; SMT enabled with STIBP protection
+Vulnerability Spec rstack overflow:   Vulnerable: Safe RET, no microcode
+Vulnerability Spec store bypass:      Mitigation; Speculative Store Bypass disabled via prctl
+Vulnerability Spectre v1:             Mitigation; usercopy/swapgs barriers and __user pointer sanitization
+Vulnerability Spectre v2:             Mitigation; Retpolines; IBPB conditional; STIBP always-on; RSB filling; PBRSB-eIBRS Not affected; BHI Not affected
+Vulnerability Srbds:                  Not affected
+Vulnerability Tsx async abort:        Not affected
+               total        used        free      shared  buff/cache   available
+Mem:     269603303424  7132639232 203234861056    50761728 61878747136 262470664192
+Swap:     4294963200    80478208  4214484992
+Filesystem                  Size  Used Avail Use% Mounted on
+/dev/mapper/openeuler-home  365G  326G   20G  95% /home
+NAME                      TYPE ROTA MODEL                MOUNTPOINT
+sdb                       disk    1 ST16000NM001G-2KK103 
+├─sdb1                    part    1                      /data
+└─sdb2                    part    1                      /mnt/hdfs1
+sdc                       disk    0 MR9460-8i            
+├─sdc1                    part    0                      /boot/efi
+├─sdc2                    part    0                      /boot
+└─sdc3                    part    0                      
+  ├─openeuler-root        lvm     0                      /
+  ├─openeuler-swap        lvm     0                      [SWAP]
+  └─openeuler-home        lvm     0                      /home
+sdd                       disk    0 MR9460-8i            
+├─sdd1                    part    0                      
+├─sdd2                    part    0                      
+└─sdd3                    part    0                      
+  └─ubuntu--vg-ubuntu--lv lvm     0                      
+sde                       disk    1 WDC WUH722020BLE600  /mnt/tmp

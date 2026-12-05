@@ -1,0 +1,4 @@
+COMMAND ["/home/gp3/v3-baseline-build/tsdb_bench", "100000000", "--series", "10000", "--batch-points", "16000", "--path", "/home/gp3/codex-bench-65bc123/results/strict4-v3-v5-20261205-181300-data/uniform-baseline-3-db"]
+points=100000000 series=10000 hot_series=0 batch_points=16000 seconds=63.6245 throughput=1.57172e+06 write_seconds=62.1308 write_throughput=1.60951e+06 drain_seconds=1.49373 drain_compact_seconds=0 rss_bytes=236593152 disk_bytes=1415410488 sstables=48 series_index_entries=119993 page_index_entries=859077 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=1415408960 recovery_seconds=20.2863 flush_count=464 flush_ms=26049.8 compaction_count=39 compaction_ms=53461 wal_syncs=6250 wal_sync_ms=7637.6 wal_bytes_written=1217671250 wal_bytes_replayed=0 recovered_points=100000000 initial_points=0 write_p50_us=3790.32 write_p95_us=52073.9 write_p99_us=73035
+
+STATUS pass RETURN_CODE 0

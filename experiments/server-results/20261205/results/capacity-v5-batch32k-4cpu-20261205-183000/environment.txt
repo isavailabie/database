@@ -1,0 +1,6 @@
+run_id=results/capacity-v5-batch32k-4cpu-20261205-183000
+host=dase96
+Cpus_allowed_list:	0-3
+affinity=pid 678773's current affinity list: 0-3
+Filesystem                  Size  Used Avail Use% Mounted on
+/dev/mapper/openeuler-home  365G  324G   23G  94% /home

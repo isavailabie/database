@@ -75,3 +75,22 @@ if(Python3_Interpreter_FOUND)
   set_tests_properties(benchmark_compare_tests PROPERTIES TIMEOUT 30)
   set_tests_properties(benchmark_design_smoke PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
 endif()
+
+if(Python3_Interpreter_FOUND)
+  add_test(NAME benchmark_mixed_expiration_smoke
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_mixed_expiration.py
+      --seed-binary $<TARGET_FILE:tsdb_bench> --mixed-binary $<TARGET_FILE:tsdb_mixed_bench>)
+  set_tests_properties(benchmark_mixed_expiration_smoke PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+endif()
+
+add_executable(tsdb_capacity_audit benchmarks/capacity_audit.cpp)
+target_link_libraries(tsdb_capacity_audit PRIVATE tsdb)
+add_executable(tsdb_mixed_audit benchmarks/mixed_audit.cpp)
+target_link_libraries(tsdb_mixed_audit PRIVATE tsdb)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME benchmark_mixed_audit_smoke
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_mixed_audit.py
+      --seed-binary $<TARGET_FILE:tsdb_bench> --mixed-binary $<TARGET_FILE:tsdb_mixed_bench>
+      --audit-binary $<TARGET_FILE:tsdb_mixed_audit>)
+  set_tests_properties(benchmark_mixed_audit_smoke PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+endif()

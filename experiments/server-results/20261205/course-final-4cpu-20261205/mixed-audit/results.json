@@ -1,0 +1,43 @@
+{
+  "records": [
+    {
+      "case": "uniform",
+      "status": "pass",
+      "command": [
+        "taskset",
+        "-c",
+        "0-3",
+        "/home/gp3/v5-batch32k-build/tsdb_mixed_audit",
+        "/home/gp3/codex-bench-65bc123/results/course-final-4cpu-20261205/uniform-db",
+        "0",
+        "100000000",
+        "10000",
+        "60",
+        "10384",
+        "65485700",
+        "164885700"
+      ],
+      "returncode": 0
+    },
+    {
+      "case": "hot",
+      "status": "pass",
+      "command": [
+        "taskset",
+        "-c",
+        "0-3",
+        "/home/gp3/v5-batch32k-build/tsdb_mixed_audit",
+        "/home/gp3/codex-bench-65bc123/results/course-final-4cpu-20261205/hot-db",
+        "1",
+        "100000000",
+        "10000",
+        "60",
+        "6252225",
+        "65004800",
+        "164404320"
+      ],
+      "returncode": 0
+    }
+  ],
+  "status": "pass"
+}
