@@ -585,39 +585,46 @@ struct StreamingReader {
     std::ifstream in;
     uint64_t hash{1469598103934665603ULL};
     uint64_t bytes{0};
-
+    std::array<char, 64 * 1024> buffer;
+    size_t position{0}, size{0};
     explicit StreamingReader(const std::filesystem::path& path)
         : in(path, std::ios::binary) {}
-
+    bool ReadRaw(void* output, size_t length, bool hashed = true) {
+        auto* out = static_cast<char*>(output);
+        while (length) {
+            if (position == size) {
+                in.read(buffer.data(), buffer.size());
+                size = static_cast<size_t>(in.gcount());
+                position = 0;
+                if (!size) return false;
+            }
+            const size_t count = std::min(length, size - position);
+            std::memcpy(out, buffer.data() + position, count);
+            if (hashed) {
+                hash = HashRecord(hash, buffer.data() + position, count);
+                bytes += count;
+            }
+            position += count; out += count; length -= count;
+        }
+        return true;
+    }
     bool ReadUvarint(uint64_t* value) {
         uint64_t result = 0;
-        unsigned shift = 0;
-        while (shift < 64) {
-            char raw = 0;
-            in.get(raw);
-            if (!in) return false;
-            hash = HashRecord(hash, &raw, 1);
-            ++bytes;
-            const uint8_t byte = static_cast<uint8_t>(raw);
-            result |= static_cast<uint64_t>(byte & 0x7f) << shift;
-            if ((byte & 0x80) == 0) {
-                *value = result;
-                return true;
+        for (unsigned shift = 0; shift < 64; shift += 7) {
+            if (position == size) {
+                in.read(buffer.data(), buffer.size());
+                size = static_cast<size_t>(in.gcount()); position = 0;
+                if (!size) return false;
             }
-            shift += 7;
+            const auto byte = static_cast<uint8_t>(buffer[position++]);
+            hash = HashRecord(hash, reinterpret_cast<const char*>(&byte), 1); ++bytes;
+            if (shift == 63 && byte > 1) return false;
+            result |= static_cast<uint64_t>(byte & 0x7f) << shift;
+            if (!(byte & 0x80)) { *value = result; return true; }
         }
         return false;
     }
-
-    bool ReadDouble(double* value) {
-        char raw[sizeof(double)];
-        in.read(raw, sizeof(raw));
-        if (!in) return false;
-        std::memcpy(value, raw, sizeof(raw));
-        hash = HashRecord(hash, raw, sizeof(raw));
-        bytes += sizeof(raw);
-        return true;
-    }
+    bool ReadDouble(double* value) { return ReadRaw(value, sizeof(*value)); }
 };
 
 // 查询只解码已在 Open 时校验过的 SST；每源固定 8 KiB，不再逐字节计算 hash。
@@ -1653,9 +1660,8 @@ struct Engine::Impl {
             }
             flush_page();
             uint64_t recorded_checksum = 0;
-            reader.in.read(reinterpret_cast<char*>(&recorded_checksum),
-                           sizeof(recorded_checksum));
-            if (!reader.in || reader.hash != recorded_checksum) {
+            if (!reader.ReadRaw(&recorded_checksum, sizeof(recorded_checksum), false) ||
+                reader.hash != recorded_checksum) {
                 return Status::Error("SSTable checksum mismatch");
             }
             *metadata = std::move(result);
@@ -1741,6 +1747,9 @@ struct Engine::Impl {
         std::string line;
         uint64_t recorded_checksum = 0;
         bool checksum_seen = false;
+        struct Pending { std::filesystem::path path; size_t shard; size_t level;
+            std::shared_ptr<SstableMetadata> metadata; Status status; };
+        std::vector<Pending> pending;
         while (std::getline(in, line)) {
             if (line.rfind("CHECKSUM ", 0) == 0) {
                 if (checksum_seen) return Status::Error("duplicate Manifest checksum");
@@ -1805,19 +1814,7 @@ struct Engine::Impl {
                 }
             }
             if (parsed_shard >= shards.size()) return Status::Error("invalid shard in Manifest");
-            std::shared_ptr<SstableMetadata> metadata;
-            auto status = ReadSstableMetadata(root / file, parsed_shard, &metadata);
-            if (!status.ok) return status;
-            metadata->level = level;
-            sstable_metadata.push_back(metadata);
-            for (const auto& [series_id, entry] : metadata->series) {
-                auto it = last_timestamps.find(series_id);
-                if (it == last_timestamps.end() ||
-                    entry.max_timestamp > it->second) {
-                    last_timestamps[series_id] = entry.max_timestamp;
-                }
-            }
-            current_files.push_back(root / file);
+            pending.push_back({root / file, parsed_shard, level, nullptr, Status::Ok()});
         }
         CommitVersion min_covered = 0;
         if (!covered_commit_versions.empty()) {
@@ -1831,6 +1828,32 @@ struct Engine::Impl {
             recorded_checksum == 0 ||
             recorded_checksum != Checksum(manifest_payload)) {
             return Status::Error("Manifest checksum mismatch");
+        }
+        // Validate independent immutable SSTs concurrently; merge in Manifest order.
+        // Do not publish metadata or clean orphans until every worker has joined.
+        std::atomic<size_t> next{0};
+        auto work = [&]() {
+            while (true) {
+                const size_t index = next.fetch_add(1);
+                if (index >= pending.size()) return;
+                auto& job = pending[index];
+                try { job.status = ReadSstableMetadata(job.path, job.shard, &job.metadata); }
+                catch (const std::exception& error) { job.status = Status::Error(error.what()); }
+            }
+        };
+        std::vector<std::jthread> workers;
+        for (size_t i = 0; i < std::min<size_t>(4, pending.size()); ++i)
+            workers.emplace_back(work);
+        for (auto& worker : workers) worker.join();
+        for (auto& job : pending) {
+            if (!job.status.ok) return job.status;
+            job.metadata->level = job.level;
+            for (const auto& [series_id, entry] : job.metadata->series) {
+                auto [it, inserted] = last_timestamps.try_emplace(series_id, entry.max_timestamp);
+                if (!inserted) it->second = std::max(it->second, entry.max_timestamp);
+            }
+            sstable_metadata.push_back(std::move(job.metadata));
+            current_files.push_back(job.path);
         }
         return Status::Ok();
     }
@@ -3041,52 +3064,45 @@ Status Engine::Aggregate(const std::vector<uint64_t>& series_ids, int64_t start,
         double min{std::numeric_limits<double>::infinity()};
         double max{-std::numeric_limits<double>::infinity()};
     };
-    std::map<std::pair<int64_t, uint64_t>, Bucket> buckets;
+    // Scan is globally ordered by (timestamp, series). Keep states only for
+    // the current time window, emitting ordered materialized output at its end.
+    // Output remains eager to preserve Aggregate's error and API semantics.
+    std::map<uint64_t, Bucket> buckets;
+    std::vector<AggregateResult> results;
+    int64_t current_start = 0;
+    bool have_window = false;
+    auto emit = [&]() {
+        const Int128 wide_end = static_cast<Int128>(current_start) + window_ms;
+        const int64_t bucket_end = wide_end > static_cast<Int128>(end)
+            ? end : static_cast<int64_t>(wide_end);
+        for (const auto& [id, state] : buckets) {
+            double value = 0;
+            if (operation == AggregateOp::Count) value = static_cast<double>(state.count);
+            else if (operation == AggregateOp::Sum) value = state.sum;
+            else if (operation == AggregateOp::Avg) value = state.sum / state.count;
+            else if (operation == AggregateOp::Min) value = state.min;
+            else value = state.max;
+            results.push_back({id, current_start, bucket_end, value, state.count});
+        }
+        buckets.clear();
+    };
     while (auto point = scan->NextPoint()) {
-        // 128-bit intermediates: [start, end) can span more than INT64_MAX, so
-        // timestamp - start, quotient * window and the bucket start all leave the
-        // 64-bit range before being clamped back into it.
         const Int128 offset = static_cast<Int128>(point->timestamp_ms) - start;
         Int128 quotient = offset / window_ms;
-        if (offset < 0 && offset % window_ms != 0) --quotient;  // floor
-        const Int128 bucket_start =
-            static_cast<Int128>(start) + quotient * window_ms;
-        if (bucket_start < static_cast<Int128>(
-                               std::numeric_limits<int64_t>::min()) ||
-            bucket_start > static_cast<Int128>(
-                               std::numeric_limits<int64_t>::max())) {
+        if (offset < 0 && offset % window_ms != 0) --quotient;
+        const Int128 wide_start = static_cast<Int128>(start) + quotient * window_ms;
+        if (wide_start < static_cast<Int128>(std::numeric_limits<int64_t>::min()) ||
+            wide_start > static_cast<Int128>(std::numeric_limits<int64_t>::max()))
             return Status::Error("aggregate bucket range overflow");
-        }
-        auto& bucket_state = buckets[{static_cast<int64_t>(bucket_start),
-                                      point->series_id}];
-        ++bucket_state.count;
-        bucket_state.sum += point->value;
-        bucket_state.min = std::min(bucket_state.min, point->value);
-        bucket_state.max = std::max(bucket_state.max, point->value);
+        const auto bucket_start = static_cast<int64_t>(wide_start);
+        if (have_window && bucket_start != current_start) emit();
+        current_start = bucket_start; have_window = true;
+        auto& state = buckets[point->series_id];
+        ++state.count; state.sum += point->value;
+        state.min = std::min(state.min, point->value);
+        state.max = std::max(state.max, point->value);
     }
-    std::vector<AggregateResult> results;
-    for (auto& [key, bucket_state] : buckets) {
-        double result = 0.0;
-        if (operation == AggregateOp::Count) {
-            result = static_cast<double>(bucket_state.count);
-        } else if (operation == AggregateOp::Sum || operation == AggregateOp::Avg) {
-            result = bucket_state.sum;
-            if (operation == AggregateOp::Avg) result /= bucket_state.count;
-        } else if (operation == AggregateOp::Min) {
-            result = bucket_state.min;
-        } else {
-            result = bucket_state.max;
-        }
-        // The last bucket is truncated at `end`, and key.first + window can
-        // overflow int64_t, so the clamp runs in 128 bits.
-        const Int128 bucket_end = static_cast<Int128>(key.first) + window_ms;
-        const int64_t clamped_end =
-            bucket_end > static_cast<Int128>(end)
-                ? end
-                : static_cast<int64_t>(bucket_end);
-        results.push_back({key.second, key.first, clamped_end, result,
-                           bucket_state.count});
-    }
+    if (have_window) emit();
     *cursor = std::make_unique<Cursor>(std::move(results));
     return Status::Ok();
 } catch (const std::system_error& error) {
