@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="510" viewBox="0 0 1200 510" role="img" aria-labelledby="title desc">
   <title id="title">SST 与 Manifest 原子发布和恢复流程</title>
-  <desc id="desc">Flush 先写临时 SST 并同步，再重命名和同步目录，发布校验和 Manifest，更新 CURRENT，最后轮转 WAL。恢复读取 CURRENT、校验 Manifest 和 SST、重放 WAL 尾部。</desc>
+  <desc id="desc">Flush 先写临时 SST 并同步，再重命名和同步目录，发布校验和 Manifest，更新 CURRENT，Freeze先封WAL段，发布后按边界回收旧段。恢复读取 CURRENT、校验 Manifest 和 SST、重放 WAL 尾部。</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker>
     <style>text{font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif;fill:#172033}.h{font-size:22px;font-weight:700}.t{font-size:14px;font-weight:650}.s{font-size:12px;fill:#526176}.line{stroke:#64748b;stroke-width:2;fill:none;marker-end:url(#arrow)}.box{rx:12;stroke-width:1.5}</style>
@@ -19,7 +19,7 @@
   <rect x="790" y="106" width="160" height="66" class="box" fill="#f2edff" stroke="#b8a5f5"/>
   <text x="870" y="133" text-anchor="middle" class="t">同步并发布 Manifest</text><text x="870" y="154" text-anchor="middle" class="s">rename + sync root</text>
   <rect x="978" y="106" width="180" height="66" class="box" fill="#e9f8f1" stroke="#8bd4ae"/>
-  <text x="1068" y="133" text-anchor="middle" class="t">更新 CURRENT</text><text x="1068" y="154" text-anchor="middle" class="s">完成后轮转 WAL</text>
+  <text x="1068" y="133" text-anchor="middle" class="t">更新 CURRENT</text><text x="1068" y="154" text-anchor="middle" class="s">发布后回收封段</text>
   <path d="M198 139H218M386 139H406M574 139H594M762 139H782M950 139H970" class="line"/>
   <text x="38" y="221" class="t">重启恢复</text>
   <rect x="38" y="244" width="190" height="76" class="box" fill="#eaf2ff" stroke="#93b4fb"/>
@@ -38,5 +38,5 @@
   <text x="60" y="420" class="s">• WAL 最新段尾部不完整：截到最后一条完整记录；旧段损坏则拒绝启动。</text>
   <text x="60" y="442" class="s">• SST 已 rename、Manifest 未发布：作为孤儿文件清理，已确认写入仍由 WAL 保留。</text>
   <text x="635" y="420" class="s">• Manifest / SST checksum 错误或 SST 截断：拒绝打开，不把损坏数据伪装成空库。</text>
-  <text x="635" y="442" class="s">• WAL 只在 Manifest 覆盖持久化数据后轮转，因此旧日志不会先于数据索引被清除。</text>
+  <text x="635" y="442" class="s">• Freeze 先封 WAL 段；Manifest 发布后按冻结边界回收，保留新段。</text>
 </svg>

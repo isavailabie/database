@@ -1,0 +1,922 @@
+{
+  "scope": "Nine full cases; four unsuccessful configurations retired and one unstarted duplicate reference omitted by user approval. Retained copied engines,16k and32k, fresh100M per distribution,3600s mixed per distribution;800M+400M/7200s,1.2B full values and100queries. Single full run per case; earlier three-round pilot is separate.",
+  "cases": {
+    "01-baseline-batch16000": {
+      "variant": "baseline",
+      "batch_points": 16000,
+      "pipeline_returncode": 0,
+      "consistency_audit_exit": 0,
+      "audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "composite_audit_exit": 0,
+      "composite_audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "gates": {
+        "course_100m_status": "pass",
+        "capacity_1p2b_512MiB_status": "pass",
+        "capacity_1p2b_data_status": "pass",
+        "capacity_growth_duration_status": "pass",
+        "capacity_write_512MiB_status": "fail"
+      },
+      "database_archive_count": 7
+    },
+    "02-balanced-batch16000": {
+      "variant": "balanced",
+      "batch_points": 16000,
+      "pipeline_returncode": 0,
+      "consistency_audit_exit": 1,
+      "audit_output": "Traceback (most recent call last):\n  File \"/Users/shutongma/Desktop/project/data_system/project2/experiments/optimization-lab-20261206/tools/full-suite/verify_acceptance_results.py\", line 186, in <module>\n    main()\n  File \"/Users/shutongma/Desktop/project/data_system/project2/experiments/optimization-lab-20261206/tools/full-suite/verify_acceptance_results.py\", line 98, in main\n    require(recovery['wal_bytes'] == recovery['wal_bytes_replayed'] > 0, case + ' WAL not replayed')\n  File \"/Users/shutongma/Desktop/project/data_system/project2/experiments/optimization-lab-20261206/tools/full-suite/verify_acceptance_results.py\", line 17, in require\n    raise RuntimeError(message)\nRuntimeError: uniform WAL not replayed\n",
+      "composite_audit_exit": 0,
+      "composite_audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "gates": {
+        "course_100m_status": "pass",
+        "capacity_1p2b_512MiB_status": "pass",
+        "capacity_1p2b_data_status": "pass",
+        "capacity_growth_duration_status": "pass",
+        "capacity_write_512MiB_status": "fail"
+      },
+      "database_archive_count": 7
+    },
+    "03-buffered-open-batch16000": {
+      "variant": "buffered-open",
+      "batch_points": 16000,
+      "pipeline_returncode": 0,
+      "consistency_audit_exit": 0,
+      "audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "composite_audit_exit": 0,
+      "composite_audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "gates": {
+        "course_100m_status": "pass",
+        "capacity_1p2b_512MiB_status": "pass",
+        "capacity_1p2b_data_status": "pass",
+        "capacity_growth_duration_status": "pass",
+        "capacity_write_512MiB_status": "fail"
+      },
+      "database_archive_count": 7
+    },
+    "04-parallel-open-batch16000": {
+      "variant": "parallel-open",
+      "batch_points": 16000,
+      "pipeline_returncode": 0,
+      "consistency_audit_exit": 0,
+      "audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "composite_audit_exit": 0,
+      "composite_audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "gates": {
+        "course_100m_status": "pass",
+        "capacity_1p2b_512MiB_status": "pass",
+        "capacity_1p2b_data_status": "pass",
+        "capacity_growth_duration_status": "pass",
+        "capacity_write_512MiB_status": "fail"
+      },
+      "database_archive_count": 7
+    },
+    "05-window-aggregate-batch16000": {
+      "variant": "window-aggregate",
+      "batch_points": 16000,
+      "pipeline_returncode": 1,
+      "consistency_audit_exit": 0,
+      "audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "composite_audit_exit": 0,
+      "composite_audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "gates": {
+        "course_100m_status": "pass",
+        "capacity_1p2b_512MiB_status": "pass",
+        "capacity_1p2b_data_status": "pass",
+        "capacity_growth_duration_status": "fail",
+        "capacity_write_512MiB_status": "fail"
+      },
+      "database_archive_count": 7
+    },
+    "10-window-aggregate-batch32000": {
+      "variant": "window-aggregate",
+      "batch_points": 32000,
+      "pipeline_returncode": 0,
+      "consistency_audit_exit": 0,
+      "audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "composite_audit_exit": 0,
+      "composite_audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "gates": {
+        "course_100m_status": "pass",
+        "capacity_1p2b_512MiB_status": "pass",
+        "capacity_1p2b_data_status": "pass",
+        "capacity_growth_duration_status": "pass",
+        "capacity_write_512MiB_status": "fail"
+      },
+      "database_archive_count": 7
+    },
+    "11-parallel-open-batch32000": {
+      "variant": "parallel-open",
+      "batch_points": 32000,
+      "pipeline_returncode": 0,
+      "consistency_audit_exit": 0,
+      "audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "composite_audit_exit": 0,
+      "composite_audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "gates": {
+        "course_100m_status": "pass",
+        "capacity_1p2b_512MiB_status": "pass",
+        "capacity_1p2b_data_status": "pass",
+        "capacity_growth_duration_status": "pass",
+        "capacity_write_512MiB_status": "fail"
+      },
+      "database_archive_count": 7
+    },
+    "12-buffered-open-batch32000": {
+      "variant": "buffered-open",
+      "batch_points": 32000,
+      "pipeline_returncode": 0,
+      "consistency_audit_exit": 0,
+      "audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "composite_audit_exit": 0,
+      "composite_audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "gates": {
+        "course_100m_status": "pass",
+        "capacity_1p2b_512MiB_status": "pass",
+        "capacity_1p2b_data_status": "pass",
+        "capacity_growth_duration_status": "pass",
+        "capacity_write_512MiB_status": "fail"
+      },
+      "composed_evidence": {
+        "kind": "composed_independent_stages",
+        "same_variant_and_batch": true,
+        "prior_raw_archive_sha256": "5f489e5000dadc1d7df525fc190ca5d48253eac2a0ebf069bd2a3099c9af16c0",
+        "protected_prior_files_verified": 86,
+        "capacity_originally_unstarted": true
+      },
+      "database_archive_count": 7
+    },
+    "13-balanced-batch32000": {
+      "variant": "balanced",
+      "batch_points": 32000,
+      "pipeline_returncode": 0,
+      "consistency_audit_exit": 0,
+      "audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "composite_audit_exit": 0,
+      "composite_audit_output": "CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.\n",
+      "gates": {
+        "course_100m_status": "pass",
+        "capacity_1p2b_512MiB_status": "pass",
+        "capacity_1p2b_data_status": "pass",
+        "capacity_growth_duration_status": "pass",
+        "capacity_write_512MiB_status": "fail"
+      },
+      "database_archive_count": 7
+    }
+  },
+  "aggregate": {
+    "baseline": [
+      {
+        "window": 1,
+        "exit": 0
+      },
+      {
+        "window": 100,
+        "exit": 0
+      }
+    ],
+    "balanced": [
+      {
+        "window": 1,
+        "exit": 0
+      },
+      {
+        "window": 100,
+        "exit": 0
+      }
+    ],
+    "buffered-open": [
+      {
+        "window": 1,
+        "exit": 0
+      },
+      {
+        "window": 100,
+        "exit": 0
+      }
+    ],
+    "parallel-open": [
+      {
+        "window": 1,
+        "exit": 0
+      },
+      {
+        "window": 100,
+        "exit": 0
+      }
+    ],
+    "window-aggregate": [
+      {
+        "window": 1,
+        "exit": 0
+      },
+      {
+        "window": 100,
+        "exit": 0
+      }
+    ]
+  },
+  "source_original_unchanged": true,
+  "infrastructure_retries": [
+    {
+      "case": "01-baseline-batch16000",
+      "reason": "Capacity growth failed with SSTable write failed as /home free space fell to exhaustion; remaining scheduler reserve check also failed. Preserve trial; fresh capacity with enlarged SSD free space.",
+      "original_record": {
+        "variant": "baseline",
+        "batch_points": 16000,
+        "status": "complete",
+        "pipeline_returncode": 0,
+        "finished_measurement": "2026-12-06 20:59:41 +0800",
+        "consistency_audit_exit": 1,
+        "gates": {
+          "consistency_audit": "fail; inspect raw stages; not a passing acceptance"
+        },
+        "archive": {
+          "file": "/home/gp3/optimization-lab-20261206/full-results/01-baseline-batch16000-evidence.tar.gz",
+          "sha256": "b32950ec7a2417ef0d006ad6770292967b6dd8d94ecb38b794d438a568f571ac",
+          "bytes": 439400
+        },
+        "completed": "2026-12-06 21:01:32 +0800"
+      },
+      "preserved_raw_directory": "/home/gp3/optimization-lab-20261206/full-results/failed-attempts/01-baseline-batch16000",
+      "preserved_raw_archive": "/home/gp3/optimization-lab-20261206/full-results/failed-attempts/01-baseline-batch16000/original-evidence.tar.gz",
+      "preserved_archive_sha256": "b32950ec7a2417ef0d006ad6770292967b6dd8d94ecb38b794d438a568f571ac",
+      "reused_valid_stages": "All8 100M primary stages, independent recovery crosschecks and both mixed value oracles from this same source/binary. No rerun or relabeling of their timings.",
+      "retry_started": "2026-12-06 21:14:29 +0800",
+      "free_bytes_before_retry": 85122613248
+    },
+    {
+      "case": "12-buffered-open-batch32000",
+      "stage": "preflight_before_any_measurement",
+      "failure": "Traceback (most recent call last):\n  File \"/home/gp3/optimization-lab-20261206/tools/full_sweep.py\", line 76, in <module>\n    assert shutil.disk_usage(OUT).free>65*1024**3,'less than65GiB free before full case'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: less than65GiB free before full case\n",
+      "home_free_bytes": 55556886528,
+      "resolution": "Staged SHA256+file/directory-fsync verified archival of completed course/recovery databases after value audits, before capacity. Initial floor50GiB; capacity floor40GiB with archival. Engine/source/binary, timing/count/RSS acceptance gates unchanged. Seven measured cases untouched."
+    },
+    {
+      "case": "12-buffered-open-batch32000",
+      "reason": "Capacity preflight saw insufficient actual free bytes; no capacity process ran. Course/recovery/value stages retained byte-for-byte; only missing capacity phase resumed on a fresh DB.",
+      "original_archive": {
+        "file": "/home/gp3/optimization-lab-20261206/full-results/infrastructure-attempts/12-capacity-never-started-20261208-162029/12-buffered-open-batch32000-evidence.tar.gz",
+        "sha256": "5f489e5000dadc1d7df525fc190ca5d48253eac2a0ebf069bd2a3099c9af16c0",
+        "bytes": 449033
+      },
+      "acceptance_gates_changed": false
+    }
+  ],
+  "capacity_driver_observability_retries": [
+    {
+      "case": "01-baseline-batch16000",
+      "reason": "Old driver aborted on unchanged7200\u00b10.5second growth gate and did not emit actual elapsed growth time. Full1.2B independent audit completed; failed timing trial and all metrics retained. New common driver preserves actual timings and continues validation even if timing gate fails; nonzero exit is retained.",
+      "prior_attempt": "/home/gp3/optimization-lab-20261206/full-results/failed-attempts/01-baseline-batch16000-duration-attempt2",
+      "prior_timing_exit": 2,
+      "prior_independent_data_audit_exit": 0,
+      "fresh_observed_run_started": "2026-12-06 23:41:53 +0800",
+      "observed_capacity_exit": 0,
+      "independent_audit_exit": 0,
+      "completed": "2026-12-07 02:03:43 +0800"
+    }
+  ],
+  "retired_cases": {
+    "06-query-64k-batch16000": {
+      "variant": "query-64k",
+      "batch_points": 16000,
+      "status": "retired",
+      "reason": "User authorized pruning unsuccessful optimizations on2026-12-07.64KiB query buffer showed no joint-query benefit and raised RSS; combined includes this rejected component. Retain pilot raw evidence; continue balanced without it."
+    },
+    "07-combined-batch16000": {
+      "variant": "combined",
+      "batch_points": 16000,
+      "status": "retired",
+      "reason": "User authorized pruning unsuccessful optimizations on2026-12-07.64KiB query buffer showed no joint-query benefit and raised RSS; combined includes this rejected component. Retain pilot raw evidence; continue balanced without it."
+    },
+    "08-combined-batch32000": {
+      "variant": "combined",
+      "batch_points": 32000,
+      "status": "retired",
+      "reason": "User authorized pruning unsuccessful optimizations on2026-12-07.64KiB query buffer showed no joint-query benefit and raised RSS; combined includes this rejected component. Retain pilot raw evidence; continue balanced without it."
+    },
+    "09-query-64k-batch32000": {
+      "variant": "query-64k",
+      "batch_points": 32000,
+      "status": "retired",
+      "reason": "User authorized pruning unsuccessful optimizations on2026-12-07.64KiB query buffer showed no joint-query benefit and raised RSS; combined includes this rejected component. Retain pilot raw evidence; continue balanced without it."
+    },
+    "14-baseline-batch32000": {
+      "variant": "baseline",
+      "batch_points": 32000,
+      "status": "retired",
+      "reason": "User approved streamlined schedule on2026-12-08: omit unstarted duplicate baseline32k long run; preserve baseline16k and final16k/32k full acceptance.",
+      "retirement_kind": "duplicate_reference_omitted",
+      "user_authorized": true
+    }
+  },
+  "controlled_wal_audit": {
+    "status": "pass",
+    "cases": {
+      "01-baseline-batch16000": {
+        "uniform": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 16000.0,
+            "verified_points": 100016000.0,
+            "wal_bytes_before": 208037.0,
+            "wal_bytes_replayed": 208037.0,
+            "open_seconds": 13.996072532,
+            "verification_seconds": 7.705966647,
+            "rss_bytes": 275914752.0
+          },
+          "seed_os_peak_rss_bytes": 256278528,
+          "crash_os_peak_rss_bytes": 74125312,
+          "verify_os_peak_rss_bytes": 275914752,
+          "engine_source_sha256": "0e260d8f3319de624a5ccd3e817323cff70bfec11621717c106cf6e61051e94e",
+          "probe_binary_sha256": "f4a04a4420263caa7dd57b6c10d94ba82f35ab7c3feec16989c713b9c9159b7c",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        },
+        "hot": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 16000.0,
+            "verified_points": 100016000.0,
+            "wal_bytes_before": 199989.0,
+            "wal_bytes_replayed": 199989.0,
+            "open_seconds": 13.196728852,
+            "verification_seconds": 7.3215457000000015,
+            "rss_bytes": 248659968.0
+          },
+          "seed_os_peak_rss_bytes": 228864000,
+          "crash_os_peak_rss_bytes": 48095232,
+          "verify_os_peak_rss_bytes": 248659968,
+          "engine_source_sha256": "0e260d8f3319de624a5ccd3e817323cff70bfec11621717c106cf6e61051e94e",
+          "probe_binary_sha256": "f4a04a4420263caa7dd57b6c10d94ba82f35ab7c3feec16989c713b9c9159b7c",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        }
+      },
+      "02-balanced-batch16000": {
+        "uniform": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 16000.0,
+            "verified_points": 100016000.0,
+            "wal_bytes_before": 208037.0,
+            "wal_bytes_replayed": 208037.0,
+            "open_seconds": 1.559875233,
+            "verification_seconds": 7.628096452000001,
+            "rss_bytes": 273690624.0
+          },
+          "seed_os_peak_rss_bytes": 237600768,
+          "crash_os_peak_rss_bytes": 75476992,
+          "verify_os_peak_rss_bytes": 273690624,
+          "engine_source_sha256": "62e20c0bb990a0ffb7f1de5bd5294792a3af9b1c51ee8e6f678143fa00152c8e",
+          "probe_binary_sha256": "6cc0f0fcc2f4400b5ba261aed1ec3f0093f95b217cf26f1c56f90b4d0ce28512",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        },
+        "hot": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 16000.0,
+            "verified_points": 100016000.0,
+            "wal_bytes_before": 199989.0,
+            "wal_bytes_replayed": 199989.0,
+            "open_seconds": 1.411169867,
+            "verification_seconds": 7.363242103999999,
+            "rss_bytes": 250142720.0
+          },
+          "seed_os_peak_rss_bytes": 222998528,
+          "crash_os_peak_rss_bytes": 50241536,
+          "verify_os_peak_rss_bytes": 250142720,
+          "engine_source_sha256": "62e20c0bb990a0ffb7f1de5bd5294792a3af9b1c51ee8e6f678143fa00152c8e",
+          "probe_binary_sha256": "6cc0f0fcc2f4400b5ba261aed1ec3f0093f95b217cf26f1c56f90b4d0ce28512",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        }
+      },
+      "03-buffered-open-batch16000": {
+        "uniform": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 16000.0,
+            "verified_points": 100016000.0,
+            "wal_bytes_before": 208037.0,
+            "wal_bytes_replayed": 208037.0,
+            "open_seconds": 6.386667389,
+            "verification_seconds": 7.447076041,
+            "rss_bytes": 267030528.0
+          },
+          "seed_os_peak_rss_bytes": 246984704,
+          "crash_os_peak_rss_bytes": 68259840,
+          "verify_os_peak_rss_bytes": 269127680,
+          "engine_source_sha256": "f13836a6759e9765df6cedc017c57c40de713abbfbe247bb6b04243d66a84e8c",
+          "probe_binary_sha256": "1cadbaa342171a161d3c37d6c2e77a8761730d2b122088c00198231946172438",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        },
+        "hot": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 16000.0,
+            "verified_points": 100016000.0,
+            "wal_bytes_before": 199989.0,
+            "wal_bytes_replayed": 199989.0,
+            "open_seconds": 5.549523911,
+            "verification_seconds": 7.803835349,
+            "rss_bytes": 255512576.0
+          },
+          "seed_os_peak_rss_bytes": 243154944,
+          "crash_os_peak_rss_bytes": 54956032,
+          "verify_os_peak_rss_bytes": 255512576,
+          "engine_source_sha256": "f13836a6759e9765df6cedc017c57c40de713abbfbe247bb6b04243d66a84e8c",
+          "probe_binary_sha256": "1cadbaa342171a161d3c37d6c2e77a8761730d2b122088c00198231946172438",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        }
+      },
+      "04-parallel-open-batch16000": {
+        "uniform": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 16000.0,
+            "verified_points": 100016000.0,
+            "wal_bytes_before": 208037.0,
+            "wal_bytes_replayed": 208037.0,
+            "open_seconds": 3.459799711,
+            "verification_seconds": 7.496549048,
+            "rss_bytes": 266629120.0
+          },
+          "seed_os_peak_rss_bytes": 238956544,
+          "crash_os_peak_rss_bytes": 69165056,
+          "verify_os_peak_rss_bytes": 268726272,
+          "engine_source_sha256": "0ce86f561944484506a6df31199272a18280ac7f00b76cad7c5f0f3bfeea6d18",
+          "probe_binary_sha256": "2392f6006a5d66040d11e586ee095f6d3cba8cb459b2d9ca3c6ad32ff1ad1b1f",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        },
+        "hot": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 16000.0,
+            "verified_points": 100016000.0,
+            "wal_bytes_before": 199989.0,
+            "wal_bytes_replayed": 199989.0,
+            "open_seconds": 3.286755732,
+            "verification_seconds": 7.444045525,
+            "rss_bytes": 249004032.0
+          },
+          "seed_os_peak_rss_bytes": 207040512,
+          "crash_os_peak_rss_bytes": 50257920,
+          "verify_os_peak_rss_bytes": 249004032,
+          "engine_source_sha256": "0ce86f561944484506a6df31199272a18280ac7f00b76cad7c5f0f3bfeea6d18",
+          "probe_binary_sha256": "2392f6006a5d66040d11e586ee095f6d3cba8cb459b2d9ca3c6ad32ff1ad1b1f",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        }
+      },
+      "05-window-aggregate-batch16000": {
+        "uniform": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 16000.0,
+            "verified_points": 100016000.0,
+            "wal_bytes_before": 208037.0,
+            "wal_bytes_replayed": 208037.0,
+            "open_seconds": 13.894917713,
+            "verification_seconds": 7.360182788000001,
+            "rss_bytes": 266522624.0
+          },
+          "seed_os_peak_rss_bytes": 231403520,
+          "crash_os_peak_rss_bytes": 68009984,
+          "verify_os_peak_rss_bytes": 268619776,
+          "engine_source_sha256": "2dc3a7f2c1f098ca5ad098337e95f68cc6fcbe8fd0ffc82b067cdded61bfe5e5",
+          "probe_binary_sha256": "59aa9f1db75924cdb1c9fa4d605fccece56d20b956851c8cb2681962320ed2ba",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        },
+        "hot": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 16000.0,
+            "verified_points": 100016000.0,
+            "wal_bytes_before": 199989.0,
+            "wal_bytes_replayed": 199989.0,
+            "open_seconds": 13.125059608,
+            "verification_seconds": 7.2352410979999995,
+            "rss_bytes": 248000512.0
+          },
+          "seed_os_peak_rss_bytes": 216125440,
+          "crash_os_peak_rss_bytes": 47312896,
+          "verify_os_peak_rss_bytes": 248000512,
+          "engine_source_sha256": "2dc3a7f2c1f098ca5ad098337e95f68cc6fcbe8fd0ffc82b067cdded61bfe5e5",
+          "probe_binary_sha256": "59aa9f1db75924cdb1c9fa4d605fccece56d20b956851c8cb2681962320ed2ba",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        }
+      },
+      "10-window-aggregate-batch32000": {
+        "uniform": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 32000.0,
+            "verified_points": 100032000.0,
+            "wal_bytes_before": 416037.0,
+            "wal_bytes_replayed": 416037.0,
+            "open_seconds": 14.065845388,
+            "verification_seconds": 9.283688064,
+            "rss_bytes": 317997056.0
+          },
+          "seed_os_peak_rss_bytes": 264716288,
+          "crash_os_peak_rss_bytes": 119402496,
+          "verify_os_peak_rss_bytes": 317997056,
+          "engine_source_sha256": "2dc3a7f2c1f098ca5ad098337e95f68cc6fcbe8fd0ffc82b067cdded61bfe5e5",
+          "probe_binary_sha256": "59aa9f1db75924cdb1c9fa4d605fccece56d20b956851c8cb2681962320ed2ba",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        },
+        "hot": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 32000.0,
+            "verified_points": 100032000.0,
+            "wal_bytes_before": 399959.0,
+            "wal_bytes_replayed": 399959.0,
+            "open_seconds": 13.0594458,
+            "verification_seconds": 7.057268962,
+            "rss_bytes": 244895744.0
+          },
+          "seed_os_peak_rss_bytes": 207286272,
+          "crash_os_peak_rss_bytes": 44081152,
+          "verify_os_peak_rss_bytes": 244895744,
+          "engine_source_sha256": "2dc3a7f2c1f098ca5ad098337e95f68cc6fcbe8fd0ffc82b067cdded61bfe5e5",
+          "probe_binary_sha256": "59aa9f1db75924cdb1c9fa4d605fccece56d20b956851c8cb2681962320ed2ba",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        }
+      },
+      "11-parallel-open-batch32000": {
+        "uniform": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 32000.0,
+            "verified_points": 100032000.0,
+            "wal_bytes_before": 416037.0,
+            "wal_bytes_replayed": 416037.0,
+            "open_seconds": 3.548876144,
+            "verification_seconds": 8.428647841,
+            "rss_bytes": 290971648.0
+          },
+          "seed_os_peak_rss_bytes": 223875072,
+          "crash_os_peak_rss_bytes": 92311552,
+          "verify_os_peak_rss_bytes": 290971648,
+          "engine_source_sha256": "0ce86f561944484506a6df31199272a18280ac7f00b76cad7c5f0f3bfeea6d18",
+          "probe_binary_sha256": "2392f6006a5d66040d11e586ee095f6d3cba8cb459b2d9ca3c6ad32ff1ad1b1f",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        },
+        "hot": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 32000.0,
+            "verified_points": 100032000.0,
+            "wal_bytes_before": 399959.0,
+            "wal_bytes_replayed": 399959.0,
+            "open_seconds": 4.905669708,
+            "verification_seconds": 9.241211521,
+            "rss_bytes": 297013248.0
+          },
+          "seed_os_peak_rss_bytes": 248971264,
+          "crash_os_peak_rss_bytes": 98631680,
+          "verify_os_peak_rss_bytes": 299110400,
+          "engine_source_sha256": "0ce86f561944484506a6df31199272a18280ac7f00b76cad7c5f0f3bfeea6d18",
+          "probe_binary_sha256": "2392f6006a5d66040d11e586ee095f6d3cba8cb459b2d9ca3c6ad32ff1ad1b1f",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        }
+      },
+      "12-buffered-open-batch32000": {
+        "uniform": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 32000.0,
+            "verified_points": 100032000.0,
+            "wal_bytes_before": 416037.0,
+            "wal_bytes_replayed": 416037.0,
+            "open_seconds": 6.53022148,
+            "verification_seconds": 8.610761671,
+            "rss_bytes": 298602496.0
+          },
+          "seed_os_peak_rss_bytes": 246407168,
+          "crash_os_peak_rss_bytes": 97902592,
+          "verify_os_peak_rss_bytes": 298602496,
+          "engine_source_sha256": "f13836a6759e9765df6cedc017c57c40de713abbfbe247bb6b04243d66a84e8c",
+          "probe_binary_sha256": "1cadbaa342171a161d3c37d6c2e77a8761730d2b122088c00198231946172438",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        },
+        "hot": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 32000.0,
+            "verified_points": 100032000.0,
+            "wal_bytes_before": 399959.0,
+            "wal_bytes_replayed": 399959.0,
+            "open_seconds": 5.700530438,
+            "verification_seconds": 9.906295152999999,
+            "rss_bytes": 320712704.0
+          },
+          "seed_os_peak_rss_bytes": 296239104,
+          "crash_os_peak_rss_bytes": 119742464,
+          "verify_os_peak_rss_bytes": 320712704,
+          "engine_source_sha256": "f13836a6759e9765df6cedc017c57c40de713abbfbe247bb6b04243d66a84e8c",
+          "probe_binary_sha256": "1cadbaa342171a161d3c37d6c2e77a8761730d2b122088c00198231946172438",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        }
+      },
+      "13-balanced-batch32000": {
+        "uniform": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 32000.0,
+            "verified_points": 100032000.0,
+            "wal_bytes_before": 416037.0,
+            "wal_bytes_replayed": 416037.0,
+            "open_seconds": 1.6801838,
+            "verification_seconds": 8.483909951,
+            "rss_bytes": 294703104.0
+          },
+          "seed_os_peak_rss_bytes": 232849408,
+          "crash_os_peak_rss_bytes": 94535680,
+          "verify_os_peak_rss_bytes": 294703104,
+          "engine_source_sha256": "62e20c0bb990a0ffb7f1de5bd5294792a3af9b1c51ee8e6f678143fa00152c8e",
+          "probe_binary_sha256": "6cc0f0fcc2f4400b5ba261aed1ec3f0093f95b217cf26f1c56f90b4d0ce28512",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        },
+        "hot": {
+          "metrics": {
+            "seed_points": 100000000.0,
+            "tail_points": 32000.0,
+            "verified_points": 100032000.0,
+            "wal_bytes_before": 399959.0,
+            "wal_bytes_replayed": 399959.0,
+            "open_seconds": 2.123064636,
+            "verification_seconds": 9.154442156,
+            "rss_bytes": 296972288.0
+          },
+          "seed_os_peak_rss_bytes": 240652288,
+          "crash_os_peak_rss_bytes": 98631680,
+          "verify_os_peak_rss_bytes": 299069440,
+          "engine_source_sha256": "62e20c0bb990a0ffb7f1de5bd5294792a3af9b1c51ee8e6f678143fa00152c8e",
+          "probe_binary_sha256": "6cc0f0fcc2f4400b5ba261aed1ec3f0093f95b217cf26f1c56f90b4d0ce28512",
+          "scope": "fresh100M SST + one16k/32k unflushed batch; separate from primary recovery; RSS includes independent model workspace",
+          "open_within_60s": true
+        }
+      }
+    },
+    "coverage_count": 18,
+    "raw_sha256": {
+      "wal-tail-supplements/wal_tail_probe.cpp": "810187bbcb5eea1df216ff94a1e89c43f1a802667a66995cd961fd0a5ba8d143",
+      "wal-tail-supplements/results.json": "5e2e140e174ad1002f133e445dd4d590da6f2f35a80eb08cbd716b37c0557d50",
+      "wal-tail-supplements/suite.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/builds/baseline.json": "6370292a8e8259a1ab007912034a8e62299f0edf1c502502f1d5cab2dcf25867",
+      "wal-tail-supplements/01-baseline-batch16000/uniform/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/01-baseline-batch16000/uniform/seed-command.json": "aa1a5f6e405df51b5e896c626daeea9028b7e949987f064b2c247c028cd9f51e",
+      "wal-tail-supplements/01-baseline-batch16000/uniform/seed-resources.log": "4ff17f81d71a26b710211c3f8b9f20bcdfe1150fcd03d12aa0c57e596fdccab8",
+      "wal-tail-supplements/01-baseline-batch16000/uniform/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/01-baseline-batch16000/uniform/crash-command.json": "80b144ee1fd55eda248e8ea819f2a26b75e61fdf9a4a7aad8b36f92cc06e3e56",
+      "wal-tail-supplements/01-baseline-batch16000/uniform/crash-resources.log": "504161e841f816cd1d1dc1f2039f4519776bf2aaa737e45968d44698a7b1e5b9",
+      "wal-tail-supplements/01-baseline-batch16000/uniform/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/01-baseline-batch16000/uniform/verify-command.json": "6255901ce1f98f52680d720287c55e90d5c1f1f346a0cec36a2341384409cae1",
+      "wal-tail-supplements/01-baseline-batch16000/uniform/verify-resources.log": "1fe29d9aeb2e0bf8e5fee32317c1131393a76bd0c8e5abe09ab0b6ec3612e804",
+      "wal-tail-supplements/01-baseline-batch16000/uniform/seed.log": "8ca752f46ca71ca110e29fb606a66e98ec00f57d7bf5266d0f43a901f17e746c",
+      "wal-tail-supplements/01-baseline-batch16000/uniform/crash.log": "d4e6a18d5a7210d41a6cf567ba1ebc403dd7a2847f0af2084b6a00a28de7f790",
+      "wal-tail-supplements/01-baseline-batch16000/uniform/verify.log": "42b3c7ab868949a2f89fc9f88b041939dc017c27674af2b53ffe57f53db3d7b7",
+      "wal-tail-supplements/01-baseline-batch16000/uniform/database-archive-manifest.json": "48116b7d339d8c2b0ae6445e87b9d0b80551bdb8a5bbfe6531a8b67b6b033bff",
+      "wal-tail-supplements/01-baseline-batch16000/hot/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/01-baseline-batch16000/hot/seed-command.json": "9d8a91c5c97efafe0b29b077a1be90e1cb24995f8a39d7d560d0c00467f0974f",
+      "wal-tail-supplements/01-baseline-batch16000/hot/seed-resources.log": "9d2e62cc0b0609444752bca4e9a596e2b1566ef648d4e785dea7165f695392e4",
+      "wal-tail-supplements/01-baseline-batch16000/hot/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/01-baseline-batch16000/hot/crash-command.json": "db588a6975893152434cec062a37682c4ab7ee4098cf205e72fdc4215fb4f102",
+      "wal-tail-supplements/01-baseline-batch16000/hot/crash-resources.log": "d83314fa74bbf602ec6e6e84ae243c9b48092c50f63501560c4a7669e247afa2",
+      "wal-tail-supplements/01-baseline-batch16000/hot/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/01-baseline-batch16000/hot/verify-command.json": "ac29d558555c24cc8f501cab11c67771e63d811146c4377a025fd7febcf618c5",
+      "wal-tail-supplements/01-baseline-batch16000/hot/verify-resources.log": "e4624618502f8ec0a20d53fafd13ec12c9c9540ea9b9b445d6aa4b6f1ff6e0ee",
+      "wal-tail-supplements/01-baseline-batch16000/hot/seed.log": "3384a7ae1890b558f2f1223fed9827ed3a757c6b5854c3a9610d6955e9a9eaa3",
+      "wal-tail-supplements/01-baseline-batch16000/hot/crash.log": "4ea58d21c836ee8302be7d197e9944731a4cc53c4a175ee7c521af7a82318be4",
+      "wal-tail-supplements/01-baseline-batch16000/hot/verify.log": "9568ac39c37a8ad0375dde4ce5f660fd7b9be9b19690c5c6e6c13ea57db77d4b",
+      "wal-tail-supplements/01-baseline-batch16000/hot/database-archive-manifest.json": "114424c2084b1f02065269a59831d7fafc3c4a514834040e7e4adeaf1ef0b370",
+      "wal-tail-supplements/builds/balanced.json": "6b9293a498c51afd837f056aaf88586e418e212adbd5112bcbcfb0b9eb238f89",
+      "wal-tail-supplements/02-balanced-batch16000/uniform/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/02-balanced-batch16000/uniform/seed-command.json": "c839628fa426139314ae76ca314c4ea5887786b5bfe064dc8a09fe4271652d5b",
+      "wal-tail-supplements/02-balanced-batch16000/uniform/seed-resources.log": "9e642eb34d451af98e9e1a426b6a37387ce785f4223faf2df685bc600811615f",
+      "wal-tail-supplements/02-balanced-batch16000/uniform/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/02-balanced-batch16000/uniform/crash-command.json": "7d45bd1f668de1c8bc298e1c143a4fbbb3e8194afa2e7fdda9cc41bd89827e96",
+      "wal-tail-supplements/02-balanced-batch16000/uniform/crash-resources.log": "d12d5bd2404b44ee706beb27853ccd2ea4502940a506dead10bf0f78bf580d69",
+      "wal-tail-supplements/02-balanced-batch16000/uniform/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/02-balanced-batch16000/uniform/verify-command.json": "759a12878b54764223cb1d1e245349fb13f89264220f756ffc813cf7f739b278",
+      "wal-tail-supplements/02-balanced-batch16000/uniform/verify-resources.log": "4f0c321a0f53d0faf85be98f4f021b45e88a4a84b947a37a82440c0e52f41dad",
+      "wal-tail-supplements/02-balanced-batch16000/uniform/seed.log": "c0a7755342bfd477c47483134d6574c94f72feaf068fdceb52d41e6d20270ba5",
+      "wal-tail-supplements/02-balanced-batch16000/uniform/crash.log": "d4e6a18d5a7210d41a6cf567ba1ebc403dd7a2847f0af2084b6a00a28de7f790",
+      "wal-tail-supplements/02-balanced-batch16000/uniform/verify.log": "69c9bc33656cf0a093650085ca355df3d9386c03175f2314fe0d19a479e0c895",
+      "wal-tail-supplements/02-balanced-batch16000/uniform/database-archive-manifest.json": "68535ee93ebea938f1519ae5813575f64f7fa053e7e4354b050c794ae60f010d",
+      "wal-tail-supplements/02-balanced-batch16000/hot/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/02-balanced-batch16000/hot/seed-command.json": "0e456fd7c65adca2b31dfed58eb52bac4e6b9814c09112e74510ae85f8fdcb21",
+      "wal-tail-supplements/02-balanced-batch16000/hot/seed-resources.log": "1b82c454f5b2502b26b88b6f06e046f01884725584c69472099c32f4fb09b975",
+      "wal-tail-supplements/02-balanced-batch16000/hot/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/02-balanced-batch16000/hot/crash-command.json": "1e509068a4dda8b08642158040d6e6d8a735194abbe6326c336b10e64f9458fd",
+      "wal-tail-supplements/02-balanced-batch16000/hot/crash-resources.log": "6580974e2f2c7dca55a1ce1821d1b63d8ee2f161e10440ef2d16fa74d3077bf9",
+      "wal-tail-supplements/02-balanced-batch16000/hot/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/02-balanced-batch16000/hot/verify-command.json": "0ac873d5b01705261747402939da7e0bac51644dac690660682d1113b6f45a3b",
+      "wal-tail-supplements/02-balanced-batch16000/hot/verify-resources.log": "9476d1469104276282cd91205af27b088d2fd93f55ae387b7ab6ba47913fc504",
+      "wal-tail-supplements/02-balanced-batch16000/hot/seed.log": "3411c61dd91aeadcacfa0c1914fdeafdf0643e099c9b55e9c7cbb958bd1dd19e",
+      "wal-tail-supplements/02-balanced-batch16000/hot/crash.log": "4ea58d21c836ee8302be7d197e9944731a4cc53c4a175ee7c521af7a82318be4",
+      "wal-tail-supplements/02-balanced-batch16000/hot/verify.log": "142d624d589567203b2eccec84f884bcb3c9cfabc73856419de2179b480fd1e3",
+      "wal-tail-supplements/02-balanced-batch16000/hot/database-archive-manifest.json": "b233f59fa5b6bc92e451b9dbea6d22570c35901f924326ac74b0a1f4240c3f7d",
+      "wal-tail-supplements/builds/buffered-open.json": "f0ff3005f40d2ee38fb8414048612b84be8783cc03d7bba36cc6e5004e8d66cd",
+      "wal-tail-supplements/03-buffered-open-batch16000/uniform/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/03-buffered-open-batch16000/uniform/seed-command.json": "9e2a9252f5cee80ef336e0bf0c9d8f80b36105d05452be12de09f35e8f123b4a",
+      "wal-tail-supplements/03-buffered-open-batch16000/uniform/seed-resources.log": "0d44161d6dcf25000aeecea5fbacf0154b7b284230f186dd131165cc182bda3e",
+      "wal-tail-supplements/03-buffered-open-batch16000/uniform/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/03-buffered-open-batch16000/uniform/crash-command.json": "d790d7e683f35b5b48879a5e42d0d5025ac700d614fccf591caebbc061d6ccba",
+      "wal-tail-supplements/03-buffered-open-batch16000/uniform/crash-resources.log": "78a8c7be6cfa1dac6af39ed4c999cc37059401402c373c099fbddae535799f14",
+      "wal-tail-supplements/03-buffered-open-batch16000/uniform/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/03-buffered-open-batch16000/uniform/verify-command.json": "6f160c062b63869f0a5e9d6beb463f3c080204722199144db860c595f2e0adb2",
+      "wal-tail-supplements/03-buffered-open-batch16000/uniform/verify-resources.log": "a702eec877add2370229f1df7df0cdc0cf3c9b75023e2199a7bc2d2795257dba",
+      "wal-tail-supplements/03-buffered-open-batch16000/uniform/seed.log": "220a232c34627bbc16bc045e7737ed4e38fa370100f64a930524e4895934f98e",
+      "wal-tail-supplements/03-buffered-open-batch16000/uniform/crash.log": "d4e6a18d5a7210d41a6cf567ba1ebc403dd7a2847f0af2084b6a00a28de7f790",
+      "wal-tail-supplements/03-buffered-open-batch16000/uniform/verify.log": "8996b61abb8df9dcffcafd6f842aab613aa45c7c4c553f52a8b073f0664a97ce",
+      "wal-tail-supplements/03-buffered-open-batch16000/uniform/database-archive-manifest.json": "5b4e61da683fa950bfe892e83054c39859da0a3cf0ac8f17cba0c2db3a967231",
+      "wal-tail-supplements/03-buffered-open-batch16000/hot/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/03-buffered-open-batch16000/hot/seed-command.json": "e27b8003164decc34d62ebaa94fd21c152beaed177836739e68853ce0bdccf98",
+      "wal-tail-supplements/03-buffered-open-batch16000/hot/seed-resources.log": "1ce3fd5e7d3524bb0702b6a95ebb1a306d00e987325f419c350ea50fa2dbf315",
+      "wal-tail-supplements/03-buffered-open-batch16000/hot/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/03-buffered-open-batch16000/hot/crash-command.json": "d944bf5069ae8fda307383c34793b4317c88ed770d93aff3e5665b71c87dd698",
+      "wal-tail-supplements/03-buffered-open-batch16000/hot/crash-resources.log": "d8f18a56af442d516511597713fea9473b85f1088ee63a74bc2789f03cbe39fc",
+      "wal-tail-supplements/03-buffered-open-batch16000/hot/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/03-buffered-open-batch16000/hot/verify-command.json": "ffdb41a82b566d2431d708c4e184bb9d7d1edf6675ca286006e4b2cb6f9ce65c",
+      "wal-tail-supplements/03-buffered-open-batch16000/hot/verify-resources.log": "deb4471e2d69c653b66eb96ba306232e347939812a33f006f11fb538f98e06dc",
+      "wal-tail-supplements/03-buffered-open-batch16000/hot/seed.log": "b114b82498088e693d7ffb50b53649e3fd89f7c2c1a9d2b77df1dfff00f14b67",
+      "wal-tail-supplements/03-buffered-open-batch16000/hot/crash.log": "4ea58d21c836ee8302be7d197e9944731a4cc53c4a175ee7c521af7a82318be4",
+      "wal-tail-supplements/03-buffered-open-batch16000/hot/verify.log": "f77c492b7e04e6ef9f403610a079b32410d4b079eba2a5e3ea6a244107940585",
+      "wal-tail-supplements/03-buffered-open-batch16000/hot/database-archive-manifest.json": "df0cf46734084cd24fa8aa4f9525a1c0e565005ba36215f9b52b3f86b6326fd1",
+      "wal-tail-supplements/builds/parallel-open.json": "f491b38b601349cea58ed8a071449b61368af7f8897670ca6dea8e6ec89991d1",
+      "wal-tail-supplements/04-parallel-open-batch16000/uniform/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/04-parallel-open-batch16000/uniform/seed-command.json": "21c391e14eb073ddf2c640e3de1b49f68a38a2587b61623944591d5266344138",
+      "wal-tail-supplements/04-parallel-open-batch16000/uniform/seed-resources.log": "35a0cb90fe55ecc1363d76276b7e60060fb1520261d78d1989237b0d7760d866",
+      "wal-tail-supplements/04-parallel-open-batch16000/uniform/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/04-parallel-open-batch16000/uniform/crash-command.json": "7762e8f3c2f05aeb06a5f57c376ef33e86fab1211d7602c765d4a463290c747a",
+      "wal-tail-supplements/04-parallel-open-batch16000/uniform/crash-resources.log": "b4709b6f1a0834abb58fd11063f0f435b4236fac387eab274cba42ddeb2d238e",
+      "wal-tail-supplements/04-parallel-open-batch16000/uniform/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/04-parallel-open-batch16000/uniform/verify-command.json": "c013a9e2e6760b2229cf211061648bbe541ed3c7dc36932b59840e1370dc9982",
+      "wal-tail-supplements/04-parallel-open-batch16000/uniform/verify-resources.log": "323e82eb90ba366d23ad5174d3881835eaef0fc4e2058a1d7b95517d0821c0ed",
+      "wal-tail-supplements/04-parallel-open-batch16000/uniform/seed.log": "b675d0657b1ccff31ef8dd5eb74fa889c827c0b4833db08c9f651fa947e065eb",
+      "wal-tail-supplements/04-parallel-open-batch16000/uniform/crash.log": "d4e6a18d5a7210d41a6cf567ba1ebc403dd7a2847f0af2084b6a00a28de7f790",
+      "wal-tail-supplements/04-parallel-open-batch16000/uniform/verify.log": "c8da4d6650fb10427f65aebcd53f3b6f9060c8304bd5130509c8349817e62ba8",
+      "wal-tail-supplements/04-parallel-open-batch16000/uniform/database-archive-manifest.json": "f8700e7ec7060d14ad767814806ff48fbac3378bf2693a44cb3bf5cf879bc34e",
+      "wal-tail-supplements/04-parallel-open-batch16000/hot/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/04-parallel-open-batch16000/hot/seed-command.json": "1f71a0cd264c9a3f67895b52a10f452a4e1a89350bb3ec668b062a1e46ca5114",
+      "wal-tail-supplements/04-parallel-open-batch16000/hot/seed-resources.log": "aeb07325cc2025e10d9afd69f5da97fad26b202718b3fc18f9bf5eca836f8f74",
+      "wal-tail-supplements/04-parallel-open-batch16000/hot/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/04-parallel-open-batch16000/hot/crash-command.json": "1651207edd62b5eb4ee8ff384e25c6dc4ff6fac1dba6c859e5441af603ccb1a4",
+      "wal-tail-supplements/04-parallel-open-batch16000/hot/crash-resources.log": "d454c383a1a232f9d949100178756907e4095152b0bb828446ff5e44246e5fb8",
+      "wal-tail-supplements/04-parallel-open-batch16000/hot/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/04-parallel-open-batch16000/hot/verify-command.json": "e74b8790cda281572c0b74abad21fee92a19412810cf8d56c6a0915529cc376a",
+      "wal-tail-supplements/04-parallel-open-batch16000/hot/verify-resources.log": "cf44f00af53f08fdd53f43a29560240f32a9138a3ad237d4b1340fa8c569cc37",
+      "wal-tail-supplements/04-parallel-open-batch16000/hot/seed.log": "7f034dbe29f55a2158b85d5240952c861311a89304331f771f2d02eaf52c9398",
+      "wal-tail-supplements/04-parallel-open-batch16000/hot/crash.log": "4ea58d21c836ee8302be7d197e9944731a4cc53c4a175ee7c521af7a82318be4",
+      "wal-tail-supplements/04-parallel-open-batch16000/hot/verify.log": "8b2efc336a40df1b6153fa6f640ecc7d29d6a0401063d490c2e7a8ca87325f4d",
+      "wal-tail-supplements/04-parallel-open-batch16000/hot/database-archive-manifest.json": "83214f349cce366a5ab9bff7de360d2524491a33a9b57afe0c11f0af61395129",
+      "wal-tail-supplements/builds/window-aggregate.json": "6376a55445b11cea07070f95b4457bb035792ec09b81d897c8a7d773e77b76d8",
+      "wal-tail-supplements/05-window-aggregate-batch16000/uniform/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/05-window-aggregate-batch16000/uniform/seed-command.json": "105fca7a7fd6f6f78911d06d5d9a066051649629d5c90bf9c18f6e6621744ac2",
+      "wal-tail-supplements/05-window-aggregate-batch16000/uniform/seed-resources.log": "d0e1d25c7e5620e2fa6d68681d095f29a88299d13f6a4ae68221c0d80be71e73",
+      "wal-tail-supplements/05-window-aggregate-batch16000/uniform/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/05-window-aggregate-batch16000/uniform/crash-command.json": "096b3eecec95f0697ef0614b43ed6d3279d5c41948e4ab52adbaae9547fa8349",
+      "wal-tail-supplements/05-window-aggregate-batch16000/uniform/crash-resources.log": "dcbd6cd6440fac26d12014036bfcf669bb48e9baab398d86622f5660578a8b3d",
+      "wal-tail-supplements/05-window-aggregate-batch16000/uniform/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/05-window-aggregate-batch16000/uniform/verify-command.json": "9daddb99e46775f95c720f00216bea449c307c7f3dedc593da80959e223106cf",
+      "wal-tail-supplements/05-window-aggregate-batch16000/uniform/verify-resources.log": "74a81700a859163a1ddf4ac64edc4e6220ae8d141a97b3814d0b58dda6ceb884",
+      "wal-tail-supplements/05-window-aggregate-batch16000/uniform/seed.log": "608dd67e92d42c5afb6c7dfdba804af0c6f727e0d32568f0808f06f3d26ed43a",
+      "wal-tail-supplements/05-window-aggregate-batch16000/uniform/crash.log": "d4e6a18d5a7210d41a6cf567ba1ebc403dd7a2847f0af2084b6a00a28de7f790",
+      "wal-tail-supplements/05-window-aggregate-batch16000/uniform/verify.log": "347a6d2e49d4282c17286e376073f1c622385a2269869f1970959a405ea069eb",
+      "wal-tail-supplements/05-window-aggregate-batch16000/uniform/database-archive-manifest.json": "68f017f676d4d3415ca7f4b7c04c417f8ea593e40f9d2dd888754fdd3b2da956",
+      "wal-tail-supplements/05-window-aggregate-batch16000/hot/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/05-window-aggregate-batch16000/hot/seed-command.json": "51df2254534851284ee8b4f9eb0d928988d1fea1c23d5ff6c0887f6ce0ccbe34",
+      "wal-tail-supplements/05-window-aggregate-batch16000/hot/seed-resources.log": "a67a3d1571d632b47c3b41655b99a4097f6af93cb215eb89bad2a9bc9ba7b444",
+      "wal-tail-supplements/05-window-aggregate-batch16000/hot/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/05-window-aggregate-batch16000/hot/crash-command.json": "8038e2880242cc1f5a3c338a539f517b43689cbf15fb08441343f6d6a51c2c20",
+      "wal-tail-supplements/05-window-aggregate-batch16000/hot/crash-resources.log": "f6871ed10fabc90f13452c8cf9c396e73086786dbaf28d60e3e5a5c4974697dd",
+      "wal-tail-supplements/05-window-aggregate-batch16000/hot/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/05-window-aggregate-batch16000/hot/verify-command.json": "6d599b8c22174669915d393f8f5fa8f63978ec0b86d5f9f4d6b268adb3ff624e",
+      "wal-tail-supplements/05-window-aggregate-batch16000/hot/verify-resources.log": "c9bf22c106b9d8d0f336fba76753d46692beda185b75a3917dc30395652726cb",
+      "wal-tail-supplements/05-window-aggregate-batch16000/hot/seed.log": "3f5c74b3b4411f21644ac5d70861c5adc3b9e7fb4539c26ce10dcf6c6b6ce4ed",
+      "wal-tail-supplements/05-window-aggregate-batch16000/hot/crash.log": "4ea58d21c836ee8302be7d197e9944731a4cc53c4a175ee7c521af7a82318be4",
+      "wal-tail-supplements/05-window-aggregate-batch16000/hot/verify.log": "12e9b4d5e4726f83424809614da7021d6edcecde7d1b4da98a4c937dad9c2305",
+      "wal-tail-supplements/05-window-aggregate-batch16000/hot/database-archive-manifest.json": "d12eb77bbd5a43ef53b3fc5dec5619707ad0cd04cb4a9f5093629ddc6c60edc9",
+      "wal-tail-supplements/10-window-aggregate-batch32000/uniform/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/10-window-aggregate-batch32000/uniform/seed-command.json": "4f7949d2a970abf6b407c18ddbeb36da21ea387e84842f5ee55bb44585e5e0ae",
+      "wal-tail-supplements/10-window-aggregate-batch32000/uniform/seed-resources.log": "4c7d6c819cc987829480d94dceef49cb66453b3948e8c5d4bf13b1f947fa50c5",
+      "wal-tail-supplements/10-window-aggregate-batch32000/uniform/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/10-window-aggregate-batch32000/uniform/crash-command.json": "5a4b2faf65ab5d9230d0bf1b5f82974f5c906fd7567c743f4ef8966211cd0889",
+      "wal-tail-supplements/10-window-aggregate-batch32000/uniform/crash-resources.log": "d1eca8b30226bfd1d531ba06b58b1ff052335082aa5495a714f2696660e0279e",
+      "wal-tail-supplements/10-window-aggregate-batch32000/uniform/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/10-window-aggregate-batch32000/uniform/verify-command.json": "cd5601cd36f38775ca7fdab93bdfa6505d5dadfd14498a7ca774bfac56b339bf",
+      "wal-tail-supplements/10-window-aggregate-batch32000/uniform/verify-resources.log": "396780a8a116204d96dfdf75a5fc78a1721f919209d4cd2d953012bb3949bc81",
+      "wal-tail-supplements/10-window-aggregate-batch32000/uniform/seed.log": "73f6a731759d7fffa344fc0eeb833e8651d02681b467e9a2bc5aea306e9ec140",
+      "wal-tail-supplements/10-window-aggregate-batch32000/uniform/crash.log": "d5a1ef9eb1b136a2dce110f072738e628ba4247cae0f5a58b6988b8819d792fd",
+      "wal-tail-supplements/10-window-aggregate-batch32000/uniform/verify.log": "39f3788c59ce91d551437d604021bd77b05aa7ce121d6edcc1a832fd30b35aaf",
+      "wal-tail-supplements/10-window-aggregate-batch32000/uniform/database-archive-manifest.json": "5a6cb7eb7e4ad709779b4a769038b7e832754d8cae807e2d9898ad31b0f8ab77",
+      "wal-tail-supplements/10-window-aggregate-batch32000/hot/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/10-window-aggregate-batch32000/hot/seed-command.json": "d54c98db310e0f4f726993abb19ccdc1bd9b4d3b114be0ed80f4d7a9f6b97669",
+      "wal-tail-supplements/10-window-aggregate-batch32000/hot/seed-resources.log": "3a482277e5f7ec93409bc75bb74852a2f1f2198db069e87a97b316cee03a7c2d",
+      "wal-tail-supplements/10-window-aggregate-batch32000/hot/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/10-window-aggregate-batch32000/hot/crash-command.json": "66f8dd1c2086b62a1c50292383f3d0406d5111b2e26b1a1cffaad86070c9e99d",
+      "wal-tail-supplements/10-window-aggregate-batch32000/hot/crash-resources.log": "f420be56e96bf77296a7bf4e99bb29cafd097d6883bea77ccdcca88ba4517c54",
+      "wal-tail-supplements/10-window-aggregate-batch32000/hot/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/10-window-aggregate-batch32000/hot/verify-command.json": "b799790aae65d85f83b16ebf25900d6bd3f6b3a5bfc5cf6560d404c50159f0b8",
+      "wal-tail-supplements/10-window-aggregate-batch32000/hot/verify-resources.log": "c61c559e3f9b76f3a91ad77b3b06d265ce41c26492a36aa781040fed73ff3b67",
+      "wal-tail-supplements/10-window-aggregate-batch32000/hot/seed.log": "8414368164bdf8608c4ad8b2380cf2692bcd9f5276701c0bbbf5deb3ba1e7c18",
+      "wal-tail-supplements/10-window-aggregate-batch32000/hot/crash.log": "6184fdffac63c9a290e64242739568dc13fbbb93ce75b69ef6778b7b380111b7",
+      "wal-tail-supplements/10-window-aggregate-batch32000/hot/verify.log": "cb88eb361db0abaf5e0e44f4ffcbed174238e3468c689af23290443f6874d680",
+      "wal-tail-supplements/10-window-aggregate-batch32000/hot/database-archive-manifest.json": "443e4be802815851d59614272c98ebb3a496b85508dc72e577ffe2b952078845",
+      "wal-tail-supplements/11-parallel-open-batch32000/uniform/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/11-parallel-open-batch32000/uniform/seed-command.json": "36cd59d79954887c4b676ae9e1f0386821bdf127ab17462b744906dd8fd2ee39",
+      "wal-tail-supplements/11-parallel-open-batch32000/uniform/seed-resources.log": "52fccbb8da0a906d32c5ee8faa4081111c22958b0ddb8cecd254450f61797355",
+      "wal-tail-supplements/11-parallel-open-batch32000/uniform/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/11-parallel-open-batch32000/uniform/crash-command.json": "2129a4306589437d86419acc9c46a684d211bb7876f1e3924aea6c6f3ceaea03",
+      "wal-tail-supplements/11-parallel-open-batch32000/uniform/crash-resources.log": "4e3e90aee630bfd69bac85d59346d37fa91c171e3fab520363bfc887f1f9eb61",
+      "wal-tail-supplements/11-parallel-open-batch32000/uniform/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/11-parallel-open-batch32000/uniform/verify-command.json": "47a6a8674944395c50023101a52baf77a7b5996112b091b94281a21d24c50ee8",
+      "wal-tail-supplements/11-parallel-open-batch32000/uniform/verify-resources.log": "666b4997e56a26ef9b36d8b767c5d5d13263e67d3bb60d461d4653462f65dae1",
+      "wal-tail-supplements/11-parallel-open-batch32000/uniform/seed.log": "54d8bc4d61c2069661dc4cc905b762384e28d838555b4f20f54d4b90c84e1cf4",
+      "wal-tail-supplements/11-parallel-open-batch32000/uniform/crash.log": "d5a1ef9eb1b136a2dce110f072738e628ba4247cae0f5a58b6988b8819d792fd",
+      "wal-tail-supplements/11-parallel-open-batch32000/uniform/verify.log": "468c7e6e05d5f313cc1cbf7efda7b5391d83a18192eff633a417b46e1d2dd107",
+      "wal-tail-supplements/11-parallel-open-batch32000/uniform/database-archive-manifest.json": "83cb02f9b81bd2c607d1bee4f2236f4e6998dfa6aa891b9112ca2d06f1483acf",
+      "wal-tail-supplements/11-parallel-open-batch32000/hot/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/11-parallel-open-batch32000/hot/seed-command.json": "aa7360aada1dbbe556d6a63e3f329746ad51f62296d888809362b22417d2f2d9",
+      "wal-tail-supplements/11-parallel-open-batch32000/hot/seed-resources.log": "3b2f75508e78adbfd11af712e4d882c9bf2d970a1cc18568fbe6999a6504398e",
+      "wal-tail-supplements/11-parallel-open-batch32000/hot/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/11-parallel-open-batch32000/hot/crash-command.json": "f0706c32a286fbc9ff74247da25eca2df8c99d9e4ee91c39885a54736ee2caa6",
+      "wal-tail-supplements/11-parallel-open-batch32000/hot/crash-resources.log": "210f07fba237956bd206d1fad160d6418b946e803c7ed311e2276f982b95a131",
+      "wal-tail-supplements/11-parallel-open-batch32000/hot/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/11-parallel-open-batch32000/hot/verify-command.json": "68fff41cac1590438164e7968e9f0d1291e9ea534b640e6a3314cd950e68a126",
+      "wal-tail-supplements/11-parallel-open-batch32000/hot/verify-resources.log": "8fc7eb318c8fd7a30ada7f07a4e9e271e0177c5955bf69c1bd6ba1af6023d852",
+      "wal-tail-supplements/11-parallel-open-batch32000/hot/seed.log": "32426509c3148f7a8b5c88ae4b442671375c94cd466dee79354718a5c36839e6",
+      "wal-tail-supplements/11-parallel-open-batch32000/hot/crash.log": "6184fdffac63c9a290e64242739568dc13fbbb93ce75b69ef6778b7b380111b7",
+      "wal-tail-supplements/11-parallel-open-batch32000/hot/verify.log": "6dcdeac3eafba0b4a145144348c5d70e08440849c1767cec6e61afb8b06e9884",
+      "wal-tail-supplements/11-parallel-open-batch32000/hot/database-archive-manifest.json": "039d1347ba4c34be952858b85585125ef2c7b946fbff3ec52e7d2d181e56504e",
+      "wal-tail-supplements/12-buffered-open-batch32000/uniform/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/12-buffered-open-batch32000/uniform/seed-command.json": "7bb9896a849d776e5f1b93d15f590dd1b190d81213b420e8b5fc44bfbb28339b",
+      "wal-tail-supplements/12-buffered-open-batch32000/uniform/seed-resources.log": "6a3a87b468ab606fd9ebd892237ab53b60c787700a6372e9f8b0b18b390ef506",
+      "wal-tail-supplements/12-buffered-open-batch32000/uniform/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/12-buffered-open-batch32000/uniform/crash-command.json": "8212703ee4bb4970c7bec087f6d426f71fe2a8aba49eb1aa24708c84468b20ab",
+      "wal-tail-supplements/12-buffered-open-batch32000/uniform/crash-resources.log": "dd8de34268db1e70179f7cdd858f3cc5743f3256180bbe39f29d8e7c5e6dea8b",
+      "wal-tail-supplements/12-buffered-open-batch32000/uniform/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/12-buffered-open-batch32000/uniform/verify-command.json": "ca3f12c672633e682812f19705188d7548a5151e34507482af122f6ce202a865",
+      "wal-tail-supplements/12-buffered-open-batch32000/uniform/verify-resources.log": "a59d6bc0925d3c919204007dd68198c795ab730c0e7edf2c757cacb969021357",
+      "wal-tail-supplements/12-buffered-open-batch32000/uniform/seed.log": "010b0625c6711d2acd9c27aff4dbd0c18c0b4409a67cf77e0fae4241ce0e2ad3",
+      "wal-tail-supplements/12-buffered-open-batch32000/uniform/crash.log": "d5a1ef9eb1b136a2dce110f072738e628ba4247cae0f5a58b6988b8819d792fd",
+      "wal-tail-supplements/12-buffered-open-batch32000/uniform/verify.log": "125a341ef8c3ae6a8d4e458f5a07088312b2bbcf6db532a6cb6f2d626ed55403",
+      "wal-tail-supplements/12-buffered-open-batch32000/uniform/database-archive-manifest.json": "c706c74ed65f23d0a875050d72c68274b92846e58bdfdb03a9a47d27a9790222",
+      "wal-tail-supplements/12-buffered-open-batch32000/hot/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/12-buffered-open-batch32000/hot/seed-command.json": "60f3d24555642af5b0d7113122a1dbd8760630f34db059018a2d23f376f80f97",
+      "wal-tail-supplements/12-buffered-open-batch32000/hot/seed-resources.log": "19dfa7ff2a56a58acf063b6056c4c4787898d27fa7051a695f9855bfe3ac8a08",
+      "wal-tail-supplements/12-buffered-open-batch32000/hot/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/12-buffered-open-batch32000/hot/crash-command.json": "c4d2084f3c0aee4d8f032ea5ded4bd811c69936b4a45a72bf3d48aa4d7748d0f",
+      "wal-tail-supplements/12-buffered-open-batch32000/hot/crash-resources.log": "ce38b65233803e6ff2de642874a8667223fef92ac782fadd3c884a0a2a78f58d",
+      "wal-tail-supplements/12-buffered-open-batch32000/hot/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/12-buffered-open-batch32000/hot/verify-command.json": "db0f166cd4ef0b5472ff15e643b6eff8e29d3c2e70e5288087d28406c7811059",
+      "wal-tail-supplements/12-buffered-open-batch32000/hot/verify-resources.log": "55df98beacf7c37748d3c35f8251dec7039a015537d267a53dfd9bdb94b6cd0c",
+      "wal-tail-supplements/12-buffered-open-batch32000/hot/seed.log": "1b48a6bad3af101adb8bbf9aea8e8601f330b9a0f2fb12c40f1a3bd02bf3815e",
+      "wal-tail-supplements/12-buffered-open-batch32000/hot/crash.log": "6184fdffac63c9a290e64242739568dc13fbbb93ce75b69ef6778b7b380111b7",
+      "wal-tail-supplements/12-buffered-open-batch32000/hot/verify.log": "ad2d73c6b96405e671e309768a7116a02ae9110ba283dbd65e8720d1c0206f3d",
+      "wal-tail-supplements/12-buffered-open-batch32000/hot/database-archive-manifest.json": "78f20e239fdb12c8d36690e2c24a30b64d64d479ec2c26795a4276d28d9903e7",
+      "wal-tail-supplements/13-balanced-batch32000/uniform/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/13-balanced-batch32000/uniform/seed-command.json": "e14d84d762dccc0cd3df94727dc0cc7b0b0f97f2f3ae0200b72f3fd31799be04",
+      "wal-tail-supplements/13-balanced-batch32000/uniform/seed-resources.log": "f9d137a81fbf51bab42a8cd813ff0dc1e72a7dffc87be82d061ea75c8ed25920",
+      "wal-tail-supplements/13-balanced-batch32000/uniform/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/13-balanced-batch32000/uniform/crash-command.json": "a7c12b510ca41d58324e38c0aa7983a0c2b1f90a82e6d3901445676787746cd5",
+      "wal-tail-supplements/13-balanced-batch32000/uniform/crash-resources.log": "fb6436a065e2ef1e86dea5a47ad123ae0ae51a77acd7a9f850b7e1a39772e3d5",
+      "wal-tail-supplements/13-balanced-batch32000/uniform/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/13-balanced-batch32000/uniform/verify-command.json": "8bd239023b2e760f9d5ce475ded2c89acf6dc3d8af1a41ddbfe3f7c015e2d2b4",
+      "wal-tail-supplements/13-balanced-batch32000/uniform/verify-resources.log": "5b2522ef8a0fb538ddf40afe04dcb376ffbce6e46c50f6693cfa8d77a3de6bf8",
+      "wal-tail-supplements/13-balanced-batch32000/uniform/seed.log": "9826996f90fe0516aded483e6adbae020e15d6b217eb235fd17e9b0c69a3077b",
+      "wal-tail-supplements/13-balanced-batch32000/uniform/crash.log": "d5a1ef9eb1b136a2dce110f072738e628ba4247cae0f5a58b6988b8819d792fd",
+      "wal-tail-supplements/13-balanced-batch32000/uniform/verify.log": "d4d0194242568cfedc03a91a42d5a23b652dbf0dfee9111ba39ec7a41538743e",
+      "wal-tail-supplements/13-balanced-batch32000/uniform/database-archive-manifest.json": "af15590a903628faa5262c994a21afa5a83ca399f45e2c9b9cf2b607d94add59",
+      "wal-tail-supplements/13-balanced-batch32000/hot/seed.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/13-balanced-batch32000/hot/seed-command.json": "4e1c2fb5ba37eb12a4167f875eea4911aaa2e37862ff452000ae0dd19e8972b8",
+      "wal-tail-supplements/13-balanced-batch32000/hot/seed-resources.log": "b9a617507718dd088491962f2c51dc9bacca9c0e4c8d6fa67651cd826248a7a1",
+      "wal-tail-supplements/13-balanced-batch32000/hot/crash.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/13-balanced-batch32000/hot/crash-command.json": "19219b92369d11c89b0205aa6e77ee39b93b7f0d1bf6b1cee1af961e0c057b19",
+      "wal-tail-supplements/13-balanced-batch32000/hot/crash-resources.log": "e1b5410f11fccd33e18c8b03b31cb7e360f67c0e55a1aff1024573898907c0bd",
+      "wal-tail-supplements/13-balanced-batch32000/hot/verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "wal-tail-supplements/13-balanced-batch32000/hot/verify-command.json": "d5ff05544b1d95eb8cadba22dbdfbe3f206606f5b4645a2e54361601ce188bed",
+      "wal-tail-supplements/13-balanced-batch32000/hot/verify-resources.log": "7ccab451ad803cbf1f0709c5e44cc3a89640524e0e5e03da0f77d090636a57cd",
+      "wal-tail-supplements/13-balanced-batch32000/hot/seed.log": "3606d235208ca60b1f6d0f6ab49ff725b62a9ccabe7cec226363f7d17b799e99",
+      "wal-tail-supplements/13-balanced-batch32000/hot/crash.log": "6184fdffac63c9a290e64242739568dc13fbbb93ce75b69ef6778b7b380111b7",
+      "wal-tail-supplements/13-balanced-batch32000/hot/verify.log": "c462509f3d4cab92f0f582c031ea3aeb7245170c0b848872e098e46eb7a4103e",
+      "wal-tail-supplements/13-balanced-batch32000/hot/database-archive-manifest.json": "fc701773938ba869acb4c8658f6afff62f8e6ee5662aca7d492520ef1522daa2"
+    },
+    "scope": "Matched controlled nonempty WAL; primary and repeat timings retained independently"
+  }
+}

@@ -504,7 +504,13 @@ void TestMemtableBackpressureAutoFlush(const std::filesystem::path& path) {
     // 下一批自身能容纳，但必须先刷掉现存的一个点才能提交完整批次。
     AssertOk(engine->WriteBatch({{310, 200, 2.0}, {311, 200, 3.0}}));
     EngineStats stats;
-    AssertOk(engine->GetStats(&stats));
+    // The pressure-triggered flush frees the MemTable at freeze time (so the
+    // write can proceed) and publishes asynchronously; poll for the publish.
+    for (int attempt = 0; attempt < 5000; ++attempt) {
+        AssertOk(engine->GetStats(&stats));
+        if (stats.flush_count >= 1) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
     CHECK(stats.flush_count >= 1);
     CHECK(stats.mutable_points <= 2);
     CHECK(stats.memtable_bytes == stats.mutable_points * 32);
@@ -534,7 +540,13 @@ void TestHotSeriesBackpressureAutoFlush(const std::filesystem::path& path) {
                                     {320, batch * 2 + 1, 2.0}}));
     }
     EngineStats stats;
-    AssertOk(engine->GetStats(&stats));
+    // Flushes triggered by the hot-series limit free the MemTable at freeze
+    // time and publish asynchronously, so wait for both publishes.
+    for (int attempt = 0; attempt < 5000; ++attempt) {
+        AssertOk(engine->GetStats(&stats));
+        if (stats.flush_count >= 2) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
     CHECK(stats.flush_count >= 2);
     CHECK(stats.mutable_points <= 2);
     CHECK(stats.memtable_bytes == stats.mutable_points * 32);
@@ -601,6 +613,61 @@ void TestOversizedMemoryBatchRejected(const std::filesystem::path& path) {
     AssertOk(engine->Close());
 }
 
+// Counts describe live-file indexes, including expired rows still indexed.
+void TestIndexStatsSnapshots(const std::filesystem::path& path) {
+    Options options;
+    options.shard_count = 1;
+    options.enable_background_compaction = false;
+    options.enable_background_gc = false;
+    Status status;
+    auto engine = Engine::Open(path, options, &status);
+    AssertOk(status);
+    auto counts = [&](uint64_t series, uint64_t pages, uint64_t files) {
+        EngineStats stats;
+        AssertOk(engine->GetStats(&stats));
+        CHECK(stats.series_index_entries == series);
+        CHECK(stats.page_index_entries == pages);
+        CHECK(stats.live_sstable_count == files);
+    };
+    auto append = [&](int first, int end) {
+        std::vector<DataPoint> points;
+        for (int t = first; t < end; ++t)
+            for (uint64_t id : {1, 2})
+                points.push_back({id, t, static_cast<double>(id * 1000 + t)});
+        AssertOk(engine->WriteBatch(points));
+        AssertOk(engine->Flush());
+    };
+    append(0, 257); // Three 128-point pages per series.
+    counts(2, 6, 1);
+    AssertOk(engine->Close());
+    engine.reset();
+    engine = Engine::Open(path, options, &status);
+    AssertOk(status);
+    counts(2, 6, 1);
+    append(257, 386); // Two more pages per series, in a second SST.
+    counts(4, 10, 2);
+    std::unique_ptr<Cursor> old;
+    AssertOk(engine->Scan({1, 2}, 0, 1000, &old));
+    AssertOk(engine->ExpireBefore(200));
+    counts(4, 10, 2); // Partial expiration does not shrink a physical index.
+    AssertOk(engine->Compact());
+    counts(2, 4, 1); // 186 retained points per series, two pages each.
+    const auto snapshot = Read(old.get());
+    CHECK(snapshot.size() == 772);
+    for (size_t i = 0; i < snapshot.size(); ++i) {
+        CHECK(snapshot[i].timestamp_ms == static_cast<int64_t>(i / 2));
+        CHECK(snapshot[i].series_id == i % 2 + 1);
+        CHECK(snapshot[i].value == static_cast<double>((i % 2 + 1) * 1000 + i / 2));
+    }
+    old.reset();
+    AssertOk(engine->Close());
+    engine.reset();
+    engine = Engine::Open(path, options, &status);
+    AssertOk(status);
+    counts(2, 4, 1);
+    AssertOk(engine->Close());
+}
+
 void TestCurrentRssStats(const std::filesystem::path& path) {
     Status status;
     auto engine = Engine::Open(path, {}, &status);
@@ -623,6 +690,7 @@ void TestCurrentRssStats(const std::filesystem::path& path) {
     CHECK(stats.rss_bytes <= current_rss * 4);
 #endif
     AssertOk(engine->Close());
+    TestIndexStatsSnapshots(path / "index-stats");
 }
 
 void TestAggregateCountExactType(const std::filesystem::path& path) {
@@ -767,13 +835,19 @@ void TestBackgroundFlushFailureWakesWriter(const std::filesystem::path& path) {
     AssertOk(status);
     AssertOk(engine->Put({390, 100, 1.0}));
     CHECK(std::filesystem::create_directory(path / "MANIFEST.tmp"));
-    CommitVersion version = 99;
+    // The flush now builds SSTables outside the global lock, so the write that
+    // triggers it may land in the new MemTable before the manifest failure is
+    // observed. The contract under test is that the storage error surfaces and
+    // every later operation is rejected.
     const auto started = std::chrono::steady_clock::now();
-    CHECK(!engine->WriteBatch({{390, 200, 2.0}, {391, 200, 3.0}}, &version).ok);
+    (void)engine->WriteBatch({{390, 200, 2.0}, {391, 200, 3.0}});
+    for (int attempt = 0; attempt < 5000; ++attempt) {
+        if (!engine->Put({392, 300, 4.0}).ok) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
     CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(5));
-    CHECK(version == 99);
+    CHECK(!engine->Put({392, 300, 4.0}).ok);
     CHECK(std::filesystem::remove(path / "MANIFEST.tmp"));
-    CHECK(!engine->Put({391, 300, 4.0}).ok);
     CHECK(!engine->GarbageCollect().ok);
     CHECK(!engine->Close().ok);
     engine.reset();
@@ -782,7 +856,10 @@ void TestBackgroundFlushFailureWakesWriter(const std::filesystem::path& path) {
     std::unique_ptr<Cursor> cursor;
     AssertOk(reopened->Scan({390, 391}, 0, 1000, &cursor));
     const auto points = Read(cursor.get());
-    CHECK(points.size() == 1 && points[0].timestamp_ms == 100);
+    // The first point is always present; the batch that raced the failing
+    // manifest is present too when it won the race, because it is in the WAL.
+    CHECK(!points.empty());
+    CHECK(points[0].series_id == 390 && points[0].timestamp_ms == 100);
     AssertOk(reopened->Close());
 }
 
@@ -2286,7 +2363,14 @@ void TestVectorReplayDedupAndAccounting(const std::filesystem::path& path) {
     CHECK(stats.mutable_points == 5 && stats.memtable_bytes == 5 * kPointBytes);
     CHECK(stats.flush_count == 0);
     AssertOk(engine->Put({7, 304, 304.0}));
-    AssertOk(engine->GetStats(&stats));
+    // The flush triggered by this write builds its SSTables with the global
+    // mutex released, so it publishes asynchronously. Poll until the manifest
+    // is durable instead of relying on the old lock-serialized timing.
+    for (int attempt = 0; attempt < 5000; ++attempt) {
+        AssertOk(engine->GetStats(&stats));
+        if (stats.flush_count == 1) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
     CHECK(stats.flush_count == 1);
     CHECK(stats.mutable_points == 1 && stats.memtable_bytes == kPointBytes);
     AssertOk(engine->Close());
@@ -2345,8 +2429,14 @@ void TestVectorReplayFlushThreshold(const std::filesystem::path& path) {
         });
     }
     testing::SetFaultHook({});
-    AssertOk(engine->GetStats(&stats));
     CHECK(notified);
+    // SST rename is not Manifest publication with an unlocked flush. Wait
+    // for the public completion counter, then retain the exact value checks.
+    for (unsigned retry = 0; retry < 200; ++retry) {
+        AssertOk(engine->GetStats(&stats));
+        if (stats.flush_count >= 1) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
     CHECK(stats.flush_count >= 1);
     std::unique_ptr<Cursor> cursor;
     AssertOk(engine->Scan({8}, 0, 500, &cursor));

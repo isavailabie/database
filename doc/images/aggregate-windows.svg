@@ -27,5 +27,5 @@
   <rect x="835" y="288" width="265" height="95" rx="13" fill="#e9f8f1" stroke="#8bd4ae" stroke-width="1.5"/>
   <text x="967" y="320" text-anchor="middle" class="t">排序后的结果 Cursor</text><text x="967" y="347" text-anchor="middle" class="s">COUNT 保留 uint64 count</text><text x="967" y="369" text-anchor="middle" class="s">AVG = sum / count</text>
   <path d="M385 335H447M765 335H827" class="line"/>
-  <text x="100" y="425" class="s">实现会物化所有非空 bucket 到有序 map 和结果 vector；聚合结果数量大时，内存随 bucket 数增长。</text>
+  <text x="100" y="425" class="s">仅保留当前窗口状态；输出超过16384条转存私有临时文件，仍先消费全部输入再返回Cursor。</text>
 </svg>

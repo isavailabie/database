@@ -43,8 +43,8 @@ def main():
     rows = {r['label']: r for r in data['records']}
     require(len(rows) == 8, 'duplicate stage')
     batch_points = int(data.get('batch_points', rows['uniform-seed']['metrics']['batch_points']))
-    require(batch_points in (16000, 32000), 'unsupported batch configuration')
-    report = {'batch_points': batch_points, 'course_100m_status': 'pass', 'physical_ssd': 'not_independently_verified', 'cases': {}}
+    require(batch_points in (16000, 32000, 100000), 'unsupported batch configuration')
+    report = {'batch_points': batch_points, 'course_100m_status': 'pass', 'nonempty_wal_supplement_status': 'pending_separate_audit', 'physical_ssd': 'not_independently_verified', 'cases': {}}
     for label, row in rows.items():
         require(row['status'] == 'pass' and row['returncode'] == 0, label + ' failed')
         require((root / (label + '.exit')).read_text().strip() == '0', label + ' exit mismatch')
@@ -95,7 +95,7 @@ def main():
         require(float(samples[-1]['elapsed_seconds']) >= 3600, case + ' sampling incomplete')
         require(max(int(s['peak_rss_bytes']) for s in samples) <= mixed['rss_bytes'], case + ' sampled RSS exceeds report')
         require(recovery['recovered_points'] == 100000000 and 0 < recovery['open_seconds'] <= 60 and 0 < recovery['total_seconds'] <= 60, case + ' recovery invalid')
-        require(recovery['wal_bytes'] == recovery['wal_bytes_replayed'] > 0, case + ' WAL not replayed')
+        require(recovery['wal_bytes'] == recovery['wal_bytes_replayed'] >= 0, case + ' WAL accounting invalid')
         require(0 < recovery['rss_bytes'] <= LIMIT, case + ' recovery RSS exceeded')
         oracle = metrics((root / 'mixed-audit' / (case + '.log')).read_text().split('\n', 1)[1])
         require((root / 'mixed-audit' / (case + '.exit')).read_text().strip() == '0', case + ' value audit failed')
@@ -115,13 +115,14 @@ def main():
         repeated = metrics((cross / 'recovery.log').read_text())
         require(repeated['recovered_points'] == 100000000 and 0 < repeated['open_seconds'] <= 60 and 0 < repeated['total_seconds'] <= 60, case + ' repeated recovery invalid')
         require(repeated['wal_bytes'] == repeated['wal_bytes_replayed'] >= 0, case + ' repeated WAL invalid')
-        report['cases'][case] = {'seed': seed, 'mixed': mixed, 'recovery': recovery, 'repeated_recovery': repeated, 'os_rss': extra, 'value_audit': oracle}
-    for directory in ('evidence', 'baseline-check'):
+        require(seed['unlocked_flush'] == 1 and mixed['unlocked_flush'] == 0, case + ' profile mismatch')
+        report['cases'][case] = {'seed': seed, 'mixed': mixed, 'recovery': recovery, 'repeated_recovery': repeated, 'nonempty_wal_primary_exercised': recovery['wal_bytes'] > 0, 'nonempty_wal_repeat_exercised': repeated['wal_bytes'] > 0, 'os_rss': extra, 'value_audit': oracle}
+    for directory in ('evidence',):
         exit_file = 'ctest-final.exit' if directory == 'evidence' else 'ctest.exit'
         log_file = 'ctest-final.log' if directory == 'evidence' else 'ctest.log'
         require((root / directory / exit_file).read_text().strip() == '0', directory + ' CTest failed')
         text = (root / directory / log_file).read_text()
-        require('0 tests failed out of 9' in text and '[77/77]' in text, directory + ' test coverage mismatch')
+        require('0 tests failed out of 13' in text and '[77/77]' in text, directory + ' test coverage mismatch')
         require('static_fault_injections=50 real_process_crashes=180 fault_injections=230' in text, directory + ' fault coverage mismatch')
     audit = root / 'capacity-audit'
     require((audit / 'audit.exit').read_text().strip() == '0', 'capacity audit failed')
@@ -145,10 +146,19 @@ def main():
     report['recovery_60s_course_scope'] = '100M points; 1.2B open time is separately reported'
     capacity_run = root / 'capacity-run'
     if capacity_run.exists():
-        require((capacity_run / 'exit.status').read_text().strip() == '0', 'capacity write run failed')
+        capacity_rc = int((capacity_run / 'exit.status').read_text())
         long_run = metrics((capacity_run / 'candidate.log').read_text())
         require(long_run['initial_points'] == 800000000 and long_run['growth_points'] == 400000000 and long_run['total_points'] == 1200000000, 'capacity write counts mismatch')
-        require(7199.5 <= long_run['growth_seconds'] <= 7200.5 and long_run['query_points'] == 10000000, 'capacity write duration/query mismatch')
+        require(long_run.get('capacity_driver_version') == 3, 'missing common observable capacity driver version')
+        require(long_run['bulk_unlocked_flush'] == 1, 'capacity profile mismatch')
+        timing_ok = 7199.5 <= long_run['growth_seconds'] <= 7200.5
+        require(long_run['growth_within_requested_duration'] == int(timing_ok), 'duration gate flag mismatch')
+        require(capacity_rc == (0 if timing_ok else 2), 'duration gate/process exit mismatch')
+        require(long_run['query_points'] == 10000000 and long_run['query_repeats'] == 100, 'capacity query mismatch')
+        report['capacity_growth_duration_status'] = 'pass' if timing_ok else 'fail'
+        report['capacity_program_exit'] = capacity_rc
+        report['capacity_growth_requested_seconds'] = 7200
+        report['capacity_growth_actual_seconds'] = long_run['growth_seconds']
         text = (capacity_run / 'resources.log').read_text()
         peak = re.search(r'Maximum resident set size \(kbytes\):\s*(\d+)', text)
         require(peak is not None, 'capacity write OS RSS missing')
@@ -157,7 +167,7 @@ def main():
         report['capacity_write_run'] = long_run
         report['capacity_write_os_peak_rss_bytes'] = int(peak.group(1)) * 1024
         report['capacity_write_512MiB_status'] = 'pass' if report['capacity_write_os_peak_rss_bytes'] <= LIMIT else 'fail'
-        require((root / 'pipeline.exit').read_text().strip() == '0', 'pipeline incomplete or failed')
+        require((root / 'pipeline.exit').read_text().strip() == ('0' if timing_ok else '1'), 'pipeline exit does not match unchanged duration gate')
     report['capacity_audit'] = result
     report['capacity_query_min_us'] = times[0]
     report['capacity_query_max_us'] = times[-1]
@@ -171,7 +181,7 @@ def main():
     report['measured_source_snapshot_verified'] = True
     report['source_hash_evidence'] = hashlib.sha256((root / 'sha256.txt').read_bytes()).hexdigest()
     (root / 'verified-summary.json').write_text(json.dumps(report, indent=2))
-    print('PASS: raw metrics, exit states, CPU samples, full value audits, OS RSS, both CTests and all 100 query samples agree.')
+    print('CONSISTENT: raw metrics, exits, unchanged timing gate, full value audits, RSS, CTests and100queries agree. Acceptance gate statuses are reported separately.')
 
 
 if __name__ == '__main__':

@@ -135,11 +135,14 @@ def main(argv=None):
     parser.add_argument("--hot-points", type=int, default=3000000)
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--seconds", type=int, default=15)
+    parser.add_argument("--baseline-batch-points", type=int, default=4000)
+    parser.add_argument("--candidate-batch-points", type=int, default=16000)
     parser.add_argument("--cases", default=",".join(VALID_CASES),
                         help="comma-separated cases: " + ",".join(VALID_CASES))
     args = parser.parse_args(argv)
     names = args.cases.split(",")
-    if min(args.points, args.hot_points, args.repeat, args.seconds) <= 0:
+    if min(args.points, args.hot_points, args.repeat, args.seconds,
+           args.baseline_batch_points, args.candidate_batch_points) <= 0:
         parser.error("sizes, repeats and duration must be positive")
     if (args.points > (1 << 63) - 1 or args.hot_points > ((1 << 64) - 1) // 3 or
             args.seconds > ((1 << 63) - 1) // 1000000000):
@@ -165,7 +168,9 @@ def main(argv=None):
     if data_root != out:
         data_root.mkdir(parents=True)
     result = {"data_root": str(data_root), "config": {"points": args.points, "hot_points": args.hot_points,
-                         "repeat": args.repeat, "seconds": args.seconds},
+                         "repeat": args.repeat, "seconds": args.seconds,
+                         "baseline_batch_points": args.baseline_batch_points,
+                         "candidate_batch_points": args.candidate_batch_points},
               "baseline": str(binaries["baseline"]), "candidate": str(binaries["candidate"]),
               "records": [], "executions": [], "status": "running"}
 
@@ -233,7 +238,10 @@ def main(argv=None):
                     if path_present(db):
                         raise RuntimeError(f"database must not exist: {db}")
                     if name in ("uniform", "hot", "mixed"):
-                        command = [binary / "tsdb_bench", args.points, "--series", 10000, "--path", db]
+                        batch_points = (args.baseline_batch_points if version == "baseline"
+                                        else args.candidate_batch_points)
+                        command = [binary / "tsdb_bench", args.points, "--series", 10000,
+                                   "--batch-points", batch_points, "--path", db]
                         if name == "hot":
                             command += ["--hot-series", 8, "--hot-fraction", 0.5]
                         data = run(command, label + ("-seed" if name == "mixed" else ""),

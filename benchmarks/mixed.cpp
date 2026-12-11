@@ -180,7 +180,7 @@ int Run(const Args& args) {
     tsdb::Status status;
     auto engine = tsdb::Engine::Open(
         args.path, tsdb::Options{.shard_count = 4, .memtable_max_points = 100000,
-                               .wal_dir = args.wal_dir, .sharded_wal = args.sharded_wal}, &status);
+                               .wal_dir = args.wal_dir, .sharded_wal = args.sharded_wal, .unlocked_flush = false}, &status);
     if (!status.ok || !engine) throw std::runtime_error("open: " + status.message);
     tsdb::EngineStats initial_stats;
     status = engine->GetStats(&initial_stats);
@@ -388,7 +388,8 @@ int Run(const Args& args) {
 
     std::cout << "expire_calls=" << expire_calls << " expire_errors=" << expire_errors.load()
               << " expired_points=" << expired_points << " final_cutoff=" << final_cutoff
-              << " verified_final_points=" << verified_final_points << " seconds=" << elapsed << " writers=" << args.writers << " readers=" << args.readers
+              << " verified_final_points=" << verified_final_points << " seconds=" << elapsed << " unlocked_flush=0"
+              << " writers=" << args.writers << " readers=" << args.readers
               << " series_per_writer=" << args.series_per_writer << " written=" << written_count
               << " write_throughput=" << write_throughput << " scans=" << scan_count
               << " scan_throughput=" << scan_throughput << " scan_errors=" << scan_errors.load()

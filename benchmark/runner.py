@@ -156,7 +156,7 @@ def command_for(case, spec, binary, work, size, threads, seconds,
     db = db if db is not None else work / "db"
     if spec["kind"] == "ingest":
         cmd = [binary["bench"], size, "--series", 10000,
-               "--batch-points", 4000, "--path", db]
+               "--batch-points", 16000, "--path", db]
         if spec["hot"]:
             cmd += ["--hot-series", 8, "--hot-fraction", 0.5]
         return cmd, 3600
@@ -169,7 +169,7 @@ def command_for(case, spec, binary, work, size, threads, seconds,
             cmd += ["--hot"]
         return cmd, seconds + 600
     # recover: write without Close, then measure the reopen
-    return [binary["bench"], size, "--batch-points", 4000,
+    return [binary["bench"], size, "--batch-points", 16000,
             "--crash", "--path", db], 3600
 
 
@@ -253,7 +253,7 @@ def execute(case, spec, binary, work, log, size, threads, seconds, timeout,
         return result
     # 先异常退出，再校验全部恢复数据，不能以空探针扫描冒充成功。
     crash_log = log.with_name("crash.log")
-    failure = run([binary["bench"], size, "--batch-points", 4000,
+    failure = run([binary["bench"], size, "--batch-points", 16000,
                    "--crash", "--path", db],
                   crash_log, timeout, work)
     if failure["status"] != "pass":

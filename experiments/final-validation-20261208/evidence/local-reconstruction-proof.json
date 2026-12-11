@@ -1,0 +1,22 @@
+{
+  "short_screen_reconstructed_audits_byte_identical_to_server": {
+    "audited-linux": "a0d0519eeeb7e443ea57a919e86263c1d279ce6e502b128bb4fa8dae2c098bf9",
+    "audited-combined-linux": "3d23162adfbb0ebba280f7e82102a0543e20a44afea3f3ce4aa9d235b0da5661",
+    "audited-affinity": "92d8fa54c9b803846a38587f2e13e6d8866e8fcd4b8b97b9d82d8f9750cbeea9",
+    "audited-long-service": "f65d76ffb40c76e98d202db277844b3ce915877095270345eea7700f0345628c",
+    "audited-selective": "e3e643db9ffee799dfb1ad4e5b35d056e29acc5ba192f90217c4dac5e46a2d81"
+  },
+  "short_evidence_sha256": "05100db39d677454fde2f41a161770fdd1617d7ed86806555f54549c7d786a46",
+  "historical_archive_sha256": "19a22a7154286ebad05a39120ba33874601834abefcb43332564754e0a36b136",
+  "historical_measured_cases": 9,
+  "historical_composite_audits_pass": 9,
+  "historical_matched_wal_cases": 18,
+  "historical_raw_strict_failure_preserved": [
+    "02-balanced-batch16000: primary WAL is empty; separate 18-case controlled-WAL proof supplies coverage"
+  ],
+  "historical_failed_gates": [
+    "All nine 1.2B write RSS gates",
+    "05-window-aggregate-batch16000 growth duration gate"
+  ],
+  "full_final_tests_complete": false
+}

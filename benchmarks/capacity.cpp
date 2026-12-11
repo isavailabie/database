@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <deque>
 #include <iostream>
+#include <iomanip>
 #include <limits>
 #include <map>
 #include <stdexcept>
@@ -27,7 +28,7 @@ uint64_t Number(const char* text) {
 
 struct Args {
     uint64_t initial{}, growth{}, seconds{}, series{10000}, query_ids{100};
-    uint64_t query_range{100000}, query_repeats{3}, batch_points{4000};
+    uint64_t query_range{100000}, query_repeats{3}, batch_points{16000};
     std::filesystem::path path;
 };
 
@@ -35,7 +36,7 @@ Args Parse(int argc, char** argv) {
     if (argc < 5) throw std::invalid_argument(
         "usage: tsdb_capacity_bench INITIAL_POINTS GROWTH_POINTS DURATION_SECONDS PATH [options]");
     Args a{Number(argv[1]), Number(argv[2]), Number(argv[3]), 10000, 100,
-           100000, 3, 4000, argv[4]};
+           100000, 3, 16000, argv[4]};
     for (int i = 5; i < argc; ++i) {
         if (i + 1 >= argc) throw std::invalid_argument("missing option value");
         const uint64_t v = Number(argv[++i]);
@@ -59,12 +60,20 @@ Args Parse(int argc, char** argv) {
     return a;
 }
 
+template <class O> void ConfigureBulk(O& options) {
+    if constexpr (requires { options.unlocked_flush; }) options.unlocked_flush = true;
+}
+template <class O> unsigned BulkMode(const O& options) {
+    if constexpr (requires { options.unlocked_flush; }) return options.unlocked_flush;
+    else return 0;
+}
 int Run(const Args& a) {
     if (std::filesystem::exists(a.path))
         throw std::runtime_error("database path already exists; refusing to overwrite it");
     tsdb::Status status;
-    auto db = tsdb::Engine::Open(a.path,
-        tsdb::Options{.shard_count = 4, .memtable_max_points = 100000}, &status);
+    tsdb::Options options{.shard_count = 4, .memtable_max_points = 200000};
+    ConfigureBulk(options);
+    auto db = tsdb::Engine::Open(a.path, options, &status);
     if (!status.ok || !db) throw std::runtime_error("open: " + status.message);
 
     std::vector<int64_t> clocks(a.series, 0);
@@ -98,6 +107,9 @@ int Run(const Args& a) {
     for (const auto& [second, count] : points_by_second)
         if (second < complete_seconds) peak_one_second = std::max(peak_one_second, count);
 
+    std::cout << std::setprecision(17)
+              << "CHECKPOINT stage_initial_points=" << written
+              << " stage_initial_seconds=" << import_seconds << std::endl;
     const uint64_t growth_begin = written;
     const auto growth_started = bench::Clock::now();
     const auto deadline = growth_started + std::chrono::seconds(a.seconds);
@@ -120,9 +132,16 @@ int Run(const Args& a) {
     }
     std::this_thread::sleep_until(deadline);
     const double growth_seconds = bench::Seconds(bench::Clock::now() - growth_started);
-    if (growth_written != a.growth || growth_seconds + 0.5 < a.seconds ||
-        growth_seconds > a.seconds + 0.5)
-        throw std::runtime_error("growth phase did not meet the requested duration or point count");
+    const bool growth_valid = growth_written == a.growth &&
+        growth_seconds + 0.5 >= a.seconds && growth_seconds <= a.seconds + 0.5;
+    std::cout << "CHECKPOINT stage_growth_points=" << growth_written
+              << " stage_growth_seconds=" << growth_seconds
+              << " stage_growth_target_seconds=" << a.seconds
+              << " stage_growth_within_tolerance=" << static_cast<int>(growth_valid)
+              << std::endl;
+    // Preserve the unchanged timing gate, but finish data/query validation so a
+    // timing failure does not erase every measurement or mask data integrity.
+    if (!growth_valid) std::cerr << "growth timing/count gate failed; continuing diagnostic validation\n";
 
     status = db->Flush();
     if (!status.ok) throw std::runtime_error("final flush: " + status.message);
@@ -157,7 +176,8 @@ int Run(const Args& a) {
     const auto disk = bench::DirectoryBytes(a.path);
     const auto rss = bench::PeakRssBytes();
     if (!db->Close().ok) throw std::runtime_error("close failed");
-    std::cout << "initial_points=" << a.initial << " initial_seconds=" << import_seconds
+    std::cout << "capacity_driver_version=3 growth_within_requested_duration="
+              << static_cast<int>(growth_valid) << " bulk_unlocked_flush=" << BulkMode(options) << " initial_points=" << a.initial << " initial_seconds=" << import_seconds
               << " initial_points_per_second=" << static_cast<double>(a.initial) / import_seconds
               << " peak_batch_points_per_second=" << peak_batch
               << " peak_one_second_points_per_second=" << peak_one_second
@@ -168,7 +188,7 @@ int Run(const Args& a) {
               << " query_repeats=" << a.query_repeats << " query_points=" << query_points
               << " query_p50_us=" << p50 << " query_p95_us=" << p95 << " query_p99_us=" << p99
               << " rss_bytes=" << rss << " disk_bytes=" << disk << '\n';
-    return 0;
+    return growth_valid ? 0 : 2;
 }
 }  // namespace
 

@@ -18,6 +18,7 @@
 #include <queue>
 #include <set>
 #include <sstream>
+#include <cstdio>
 #include <stdexcept>
 #include <system_error>
 #include <sys/stat.h>
@@ -89,6 +90,7 @@ struct SstableMetadata {
     size_t level{0};
     uint64_t point_count{};
     uint32_t encoding{0};
+    uint64_t page_index_entry_count{0};
     int64_t min_timestamp{std::numeric_limits<int64_t>::max()};
     int64_t max_timestamp{std::numeric_limits<int64_t>::min()};
     std::map<uint64_t, SstableIndexEntry> series;
@@ -266,14 +268,31 @@ void TruncateWalBestEffort(int fd, off_t size) {
     (void)synced;
 }
 
-void PinCurrentThread(size_t cpu_budget, size_t index) {
+// Capture once on the Open caller, before any role worker narrows its mask.
+// Children must never invent absolute CPU numbers outside this inherited set.
+std::vector<int> WorkerCpus(size_t cpu_budget) {
+    std::vector<int> result;
+#if defined(__linux__)
+    cpu_set_t allowed;
+    CPU_ZERO(&allowed);
+    if (::sched_getaffinity(0, sizeof(allowed), &allowed) != 0) return result;
+    result.reserve(cpu_budget);
+    for (int cpu = 0; cpu < CPU_SETSIZE && result.size() < cpu_budget; ++cpu)
+        if (CPU_ISSET(cpu, &allowed)) result.push_back(cpu);
+#else
     (void)cpu_budget;
+#endif
+    return result;
+}
+
+void PinCurrentThread(const std::vector<int>& cpus, size_t index) {
+    (void)cpus;
     (void)index;
 #if defined(__linux__)
-    if (cpu_budget == 0) return;
+    if (cpus.empty()) return; // Best effort: retain the inherited mask on failure.
     cpu_set_t set;
     CPU_ZERO(&set);
-    CPU_SET(index % cpu_budget, &set);
+    CPU_SET(cpus[index % cpus.size()], &set);
     pthread_setaffinity_np(pthread_self(), sizeof(set), &set);
 #endif
 }
@@ -382,6 +401,10 @@ struct ReadView {
     CommitVersion version{};
     int64_t cutoff{std::numeric_limits<int64_t>::min()};
     std::vector<std::shared_ptr<const ShardData>> shards;
+    // MemTables frozen by an in-flight flush. Their points are not in any
+    // SSTable yet, so a reader must merge them with the active shards until
+    // the flush publishes the manifest that covers them.
+    std::vector<std::vector<std::shared_ptr<const ShardData>>> immutables;
     std::vector<std::shared_ptr<const SstableMetadata>> sstables;
 };
 
@@ -485,10 +508,12 @@ struct SstableWriter {
     SstablePageIndexEntry page;
     uint64_t page_series{0};
     bool have_page{false};
+    SstableIndexEntry* current_entry{nullptr};
 
     void FlushPage() {
         if (!have_page) return;
         metadata.series[page_series].pages.push_back(page);
+        ++metadata.page_index_entry_count;
         have_page = false;
     }
 
@@ -505,37 +530,31 @@ struct SstableWriter {
                 CommitVersion version) {
         const uint64_t record_offset =
             sizeof(uint32_t) + sizeof(uint64_t) + payload_bytes;
-        auto& entry = metadata.series[series_id];
-        entry.series_id = series_id;
+        if (!current_entry || current_entry->series_id != series_id) {
+            current_entry = &metadata.series[series_id];
+            current_entry->series_id = series_id;
+        }
+        auto& entry = *current_entry;
         if (entry.point_count == 0) {
             entry.offset = record_offset;
         }
-        char buf[10];
-        size_t n = 0;
-        uint64_t v = series_id;
-        while (v >= 0x80) {
-            buf[n++] = static_cast<char>((v & 0x7f) | 0x80);
-            v >>= 7;
-        }
-        buf[n++] = static_cast<char>(v);
-        WriteAndHash(buf, n);
-        v = ZigzagEncode(timestamp);
-        n = 0;
-        while (v >= 0x80) {
-            buf[n++] = static_cast<char>((v & 0x7f) | 0x80);
-            v >>= 7;
-        }
-        buf[n++] = static_cast<char>(v);
-        WriteAndHash(buf, n);
-        WriteAndHash(reinterpret_cast<const char*>(&value), sizeof(value));
-        v = version;
-        n = 0;
-        while (v >= 0x80) {
-            buf[n++] = static_cast<char>((v & 0x7f) | 0x80);
-            v >>= 7;
-        }
-        buf[n++] = static_cast<char>(v);
-        WriteAndHash(buf, n);
+        // Encode exactly the same bytes into one bounded stack record, then
+        // perform one stream write/hash rather than four per point.
+        char record[38];
+        size_t length = 0;
+        const auto encode = [&](uint64_t v) {
+            while (v >= 0x80) {
+                record[length++] = static_cast<char>((v & 0x7f) | 0x80);
+                v >>= 7;
+            }
+            record[length++] = static_cast<char>(v);
+        };
+        encode(series_id);
+        encode(ZigzagEncode(timestamp));
+        std::memcpy(record + length, &value, sizeof(value));
+        length += sizeof(value);
+        encode(version);
+        WriteAndHash(record, length);
         ++entry.point_count;
         entry.byte_length = sizeof(uint32_t) + sizeof(uint64_t) + payload_bytes -
                             entry.offset;
@@ -585,39 +604,46 @@ struct StreamingReader {
     std::ifstream in;
     uint64_t hash{1469598103934665603ULL};
     uint64_t bytes{0};
-
+    std::array<char, 64 * 1024> buffer;
+    size_t position{0}, size{0};
     explicit StreamingReader(const std::filesystem::path& path)
         : in(path, std::ios::binary) {}
-
+    bool ReadRaw(void* output, size_t length, bool hashed = true) {
+        auto* out = static_cast<char*>(output);
+        while (length) {
+            if (position == size) {
+                in.read(buffer.data(), buffer.size());
+                size = static_cast<size_t>(in.gcount());
+                position = 0;
+                if (!size) return false;
+            }
+            const size_t count = std::min(length, size - position);
+            std::memcpy(out, buffer.data() + position, count);
+            if (hashed) {
+                hash = HashRecord(hash, buffer.data() + position, count);
+                bytes += count;
+            }
+            position += count; out += count; length -= count;
+        }
+        return true;
+    }
     bool ReadUvarint(uint64_t* value) {
         uint64_t result = 0;
-        unsigned shift = 0;
-        while (shift < 64) {
-            char raw = 0;
-            in.get(raw);
-            if (!in) return false;
-            hash = HashRecord(hash, &raw, 1);
-            ++bytes;
-            const uint8_t byte = static_cast<uint8_t>(raw);
-            result |= static_cast<uint64_t>(byte & 0x7f) << shift;
-            if ((byte & 0x80) == 0) {
-                *value = result;
-                return true;
+        for (unsigned shift = 0; shift < 64; shift += 7) {
+            if (position == size) {
+                in.read(buffer.data(), buffer.size());
+                size = static_cast<size_t>(in.gcount()); position = 0;
+                if (!size) return false;
             }
-            shift += 7;
+            const auto byte = static_cast<uint8_t>(buffer[position++]);
+            hash = HashRecord(hash, reinterpret_cast<const char*>(&byte), 1); ++bytes;
+            if (shift == 63 && byte > 1) return false;
+            result |= static_cast<uint64_t>(byte & 0x7f) << shift;
+            if (!(byte & 0x80)) { *value = result; return true; }
         }
         return false;
     }
-
-    bool ReadDouble(double* value) {
-        char raw[sizeof(double)];
-        in.read(raw, sizeof(raw));
-        if (!in) return false;
-        std::memcpy(value, raw, sizeof(raw));
-        hash = HashRecord(hash, raw, sizeof(raw));
-        bytes += sizeof(raw);
-        return true;
-    }
+    bool ReadDouble(double* value) { return ReadRaw(value, sizeof(*value)); }
 };
 
 // 查询只解码已在 Open 时校验过的 SST；每源固定 8 KiB，不再逐字节计算 hash。
@@ -658,6 +684,19 @@ public:
     }
 
     uint64_t ReadUvarint() {
+        // Ten available bytes cover every legal uint64 encoding. Preserve
+        // overflow checks and the refill path at buffer boundaries.
+        if (size_ - position_ >= 10) {
+            uint64_t value = 0;
+            const auto* bytes = reinterpret_cast<const unsigned char*>(buffer_.data() + position_);
+            for (unsigned i = 0; i < 10; ++i) {
+                const uint8_t byte = bytes[i];
+                if (i == 9 && byte > 1) throw std::runtime_error("invalid SST query varint");
+                value |= static_cast<uint64_t>(byte & 0x7f) << (7 * i);
+                if ((byte & 0x80) == 0) { position_ += i + 1; return value; }
+            }
+            throw std::runtime_error("invalid SST query varint");
+        }
         uint64_t value = 0;
         for (unsigned shift = 0; shift < 64; shift += 7) {
             if (position_ == size_) Refill();
@@ -673,7 +712,12 @@ public:
 
     double ReadDouble() {
         double value;
-        ReadBytes(&value, sizeof(value));
+        if (size_ - position_ >= sizeof(value)) {
+            std::memcpy(&value, buffer_.data() + position_, sizeof(value));
+            position_ += sizeof(value);
+        } else {
+            ReadBytes(&value, sizeof(value));
+        }
         return value;
     }
 
@@ -848,6 +892,9 @@ Cursor::Cursor(std::function<std::optional<DataPoint>()> generator,
 Cursor::Cursor(std::vector<AggregateResult> results)
     : aggregates_(std::move(results)), aggregate_(true) {}
 
+Cursor::Cursor(std::function<std::optional<AggregateResult>()> generator)
+    : aggregate_generator_(std::move(generator)), aggregate_(true) {}
+
 std::optional<DataPoint> Cursor::NextPoint() {
     if (closed_ || aggregate_) return std::nullopt;
     if (point_generator_) {
@@ -865,7 +912,15 @@ std::optional<DataPoint> Cursor::NextPoint() {
 }
 
 std::optional<AggregateResult> Cursor::NextAggregate() {
-    if (closed_ || !aggregate_ || index_ >= aggregates_.size()) return std::nullopt;
+    if (closed_ || !aggregate_) return std::nullopt;
+    if (aggregate_generator_) {
+        try {
+            auto result = aggregate_generator_();
+            if (!result) Close();
+            return result;
+        } catch (...) { Close(); throw; }
+    }
+    if (index_ >= aggregates_.size()) return std::nullopt;
     return aggregates_[index_++];
 }
 
@@ -876,6 +931,7 @@ void Cursor::Close() {
     points_.clear();
     aggregates_.clear();
     point_generator_ = {};
+    aggregate_generator_ = {};
     if (!close_callback_called_) {
         close_callback_called_ = true;
         if (callback) callback();
@@ -888,7 +944,9 @@ Cursor::~Cursor() {
 
 struct BatchSeriesStats {
     uint64_t points{};
+    int64_t first_timestamp{};
     int64_t last_timestamp{};
+    uint64_t projected_points{};
 };
 
 struct PendingWrite {
@@ -919,6 +977,7 @@ struct Engine::Impl {
 
     std::filesystem::path root;
     Options options;
+    std::vector<int> worker_cpus;
     std::filesystem::path wal_dir;
     uint64_t wal_segment{1};
     // Sharded WAL state (Options::sharded_wal). Each shard appends to its own
@@ -951,12 +1010,21 @@ struct Engine::Impl {
     bool stopping_write{false};
     bool flush_requested{false};
     bool stopping_flush{false};
+    // True while a flush owns a frozen generation and is building SSTables
+    // outside the global mutex. New flush requests wait on flush_done_cv
+    // instead of freezing a second generation.
+    bool flushing{false};
+    std::condition_variable flush_done_cv;
     bool compaction_requested{false};
     bool compacting{false};
     bool stopping_compaction{false};
     std::condition_variable close_cv;
     Engine* owner{nullptr};
     std::vector<std::shared_ptr<ShardData>> shards;
+    // Each entry is one frozen MemTable generation (one snapshot per shard)
+    // whose SSTables are being written. Guarded by mutex; only the single
+    // in-flight flush appends an entry and removes it after publishing.
+    std::vector<std::vector<std::shared_ptr<ShardData>>> immutable_shards;
     // Per-shard execution: each shard owns a mutex, a queue and a worker, so a
     // commit is applied by the shards in parallel instead of by one thread.
     std::vector<std::unique_ptr<std::mutex>> shard_mutex;
@@ -988,6 +1056,10 @@ struct Engine::Impl {
     // segments still on disk, which is 0 after a clean close).
     uint64_t wal_sync_ns{0};
     uint64_t flush_ns{0};
+    // Split of flush_ns: time under the global mutex (freeze + publish) versus
+    // time spent building SSTables with the mutex released.
+    uint64_t flush_lock_ns{0};
+    uint64_t flush_write_ns{0};
     uint64_t compaction_ns{0};
     uint64_t wal_bytes_written{0};
     size_t active_writers{0};
@@ -1004,6 +1076,7 @@ struct Engine::Impl {
         write_cv.notify_all();
         coordinator_cv.notify_all();
         compaction_done_cv.notify_all();
+        flush_done_cv.notify_all();
     }
     std::unordered_map<uint64_t, uint64_t> hot_series_points;
     std::vector<CommitVersion> covered_commit_versions;
@@ -1045,6 +1118,10 @@ struct Engine::Impl {
             std::lock_guard lock(*shard_mutex[i]);
             view.shards.push_back(shards[i]);
         }
+        view.immutables.reserve(immutable_shards.size());
+        for (const auto& frozen : immutable_shards) {
+            view.immutables.emplace_back(frozen.begin(), frozen.end());
+        }
         for (const auto& sstable : sstable_metadata) {
             view.sstables.push_back(sstable);
             ++sstable->refs;
@@ -1052,35 +1129,32 @@ struct Engine::Impl {
         return view;
     }
 
-    Status ValidateBatch(const std::vector<DataPoint>& points) const {
+    Status ValidateBatch(
+        const std::vector<DataPoint>& points,
+        const std::unordered_map<uint64_t, BatchSeriesStats>& series_stats) const {
         if (points.empty()) return Status::Error("empty batch");
-        std::unordered_map<uint64_t, int64_t> last;
-        last.reserve(points.size());
-        for (const auto& pending : write_queue) {
-            for (const auto& point : pending->points) {
-                auto it = last.find(point.series_id);
-                if (it == last.end()) {
-                    last.emplace(point.series_id, point.timestamp_ms);
-                } else if (point.timestamp_ms > it->second) {
-                    it->second = point.timestamp_ms;
-                }
-            }
-        }
         for (const auto& point : points) {
             if (point.timestamp_ms < cutoff) {
                 return Status::Error("point is before expiration cutoff");
             }
-            auto [it, inserted] = last.emplace(point.series_id, point.timestamp_ms);
-            if (!inserted) {
-                if (point.timestamp_ms <= it->second) {
+        }
+        for (const auto& [series, stats] : series_stats) {
+            const auto committed = last_timestamps.find(series);
+            if (committed != last_timestamps.end() &&
+                stats.first_timestamp <= committed->second) {
+                return Status::Error("timestamp is not greater than last committed timestamp");
+            }
+        }
+        // Pending writes are already summarized by series. Compare their last
+        // timestamp with this batch's first timestamp instead of rescanning
+        // every pending point while holding the global write lock.
+        for (const auto& pending : write_queue) {
+            for (const auto& [series, pending_stats] : pending->series_stats) {
+                const auto current = series_stats.find(series);
+                if (current != series_stats.end() &&
+                    current->second.first_timestamp <= pending_stats.last_timestamp) {
                     return Status::Error("batch timestamps are not strictly increasing");
                 }
-                it->second = point.timestamp_ms;
-            }
-            const auto committed = last_timestamps.find(point.series_id);
-            if (committed != last_timestamps.end() &&
-                point.timestamp_ms <= committed->second) {
-                return Status::Error("timestamp is not greater than last committed timestamp");
             }
         }
         return Status::Ok();
@@ -1255,19 +1329,58 @@ struct Engine::Impl {
             return Status::Error("compaction read failed: " +
                                  sources[i]->path.string());
         };
-        // 两个堆均至多 k 项，不复制完整 series 集合或热点的所有点。
+        struct ChunkRange { size_t source; int64_t first; int64_t last; };
+        std::vector<ChunkRange> ranges;
+        ranges.reserve(sources.size());
+        // Disjoint chunks still decode and validate every record. Only heap
+        // maintenance is skipped; overlapping timestamps use the old merge.
         while (!series_heap.empty()) {
+            ranges.clear();
             const uint64_t series_id = series_heap.top().first;
             do {
                 const size_t i = series_heap.top().second;
                 series_heap.pop();
                 readers[i]->Start(positions[i]->second);
-                if (!advance(i)) return read_error(i);
+                ranges.push_back({i, positions[i]->second.min_timestamp,
+                                     positions[i]->second.max_timestamp});
                 if (++positions[i] != sources[i]->series.end()) {
                     series_heap.emplace(positions[i]->first, i);
                 }
             } while (!series_heap.empty() &&
                      series_heap.top().first == series_id);
+            std::sort(ranges.begin(), ranges.end(), [](const auto& a, const auto& b) {
+                return std::tie(a.first, a.source) < std::tie(b.first, b.source);
+            });
+            bool disjoint = true;
+            for (size_t n = 1; n < ranges.size(); ++n)
+                if (ranges[n - 1].last >= ranges[n].first) disjoint = false;
+            if (disjoint) {
+                for (const auto& chunk : ranges) {
+                    std::optional<VersionedPoint> pending;
+                    const auto emit = [&] {
+                        if (pending->point.timestamp_ms < merge_cutoff ||
+                            pending->version > merge_version) return;
+                        writer->Append(series_id, pending->point.timestamp_ms,
+                                       pending->point.value, pending->version);
+                    };
+                    while (readers[chunk.source]->remaining) {
+                        VersionedPoint point;
+                        if (!readers[chunk.source]->Next(&point)) return read_error(chunk.source);
+                        if (pending && pending->point.timestamp_ms == point.point.timestamp_ms) {
+                            if (point.version > pending->version) pending = point;
+                        } else {
+                            if (pending) emit();
+                            pending = point;
+                        }
+                        if (!writer->out) return Status::Error("SSTable write failed");
+                    }
+                    if (pending) emit();
+                    if (!writer->out) return Status::Error("SSTable write failed");
+                }
+                continue;
+            }
+            for (const auto& chunk : ranges)
+                if (!advance(chunk.source)) return read_error(chunk.source);
             while (!point_heap.empty()) {
                 Item best = point_heap.top();
                 point_heap.pop();
@@ -1611,6 +1724,7 @@ struct Engine::Impl {
             const auto flush_page = [&]() {
                 if (!have_page) return;
                 result->series[page_series].pages.push_back(page);
+                ++result->page_index_entry_count;
                 have_page = false;
             };
             for (uint64_t i = 0; i < count; ++i) {
@@ -1654,9 +1768,8 @@ struct Engine::Impl {
             }
             flush_page();
             uint64_t recorded_checksum = 0;
-            reader.in.read(reinterpret_cast<char*>(&recorded_checksum),
-                           sizeof(recorded_checksum));
-            if (!reader.in || reader.hash != recorded_checksum) {
+            if (!reader.ReadRaw(&recorded_checksum, sizeof(recorded_checksum), false) ||
+                reader.hash != recorded_checksum) {
                 return Status::Error("SSTable checksum mismatch");
             }
             *metadata = std::move(result);
@@ -1742,6 +1855,9 @@ struct Engine::Impl {
         std::string line;
         uint64_t recorded_checksum = 0;
         bool checksum_seen = false;
+        struct Pending { std::filesystem::path path; size_t shard; size_t level;
+            std::shared_ptr<SstableMetadata> metadata; Status status; };
+        std::vector<Pending> pending;
         while (std::getline(in, line)) {
             if (line.rfind("CHECKSUM ", 0) == 0) {
                 if (checksum_seen) return Status::Error("duplicate Manifest checksum");
@@ -1806,19 +1922,7 @@ struct Engine::Impl {
                 }
             }
             if (parsed_shard >= shards.size()) return Status::Error("invalid shard in Manifest");
-            std::shared_ptr<SstableMetadata> metadata;
-            auto status = ReadSstableMetadata(root / file, parsed_shard, &metadata);
-            if (!status.ok) return status;
-            metadata->level = level;
-            sstable_metadata.push_back(metadata);
-            for (const auto& [series_id, entry] : metadata->series) {
-                auto it = last_timestamps.find(series_id);
-                if (it == last_timestamps.end() ||
-                    entry.max_timestamp > it->second) {
-                    last_timestamps[series_id] = entry.max_timestamp;
-                }
-            }
-            current_files.push_back(root / file);
+            pending.push_back({root / file, parsed_shard, level, nullptr, Status::Ok()});
         }
         CommitVersion min_covered = 0;
         if (!covered_commit_versions.empty()) {
@@ -1832,6 +1936,32 @@ struct Engine::Impl {
             recorded_checksum == 0 ||
             recorded_checksum != Checksum(manifest_payload)) {
             return Status::Error("Manifest checksum mismatch");
+        }
+        // Validate independent immutable SSTs concurrently; merge in Manifest order.
+        // Do not publish metadata or clean orphans until every worker has joined.
+        std::atomic<size_t> next{0};
+        auto work = [&]() {
+            while (true) {
+                const size_t index = next.fetch_add(1);
+                if (index >= pending.size()) return;
+                auto& job = pending[index];
+                try { job.status = ReadSstableMetadata(job.path, job.shard, &job.metadata); }
+                catch (const std::exception& error) { job.status = Status::Error(error.what()); }
+            }
+        };
+        std::vector<std::jthread> workers;
+        for (size_t i = 0; i < std::min<size_t>(4, pending.size()); ++i)
+            workers.emplace_back(work);
+        for (auto& worker : workers) worker.join();
+        for (auto& job : pending) {
+            if (!job.status.ok) return job.status;
+            job.metadata->level = job.level;
+            for (const auto& [series_id, entry] : job.metadata->series) {
+                auto [it, inserted] = last_timestamps.try_emplace(series_id, entry.max_timestamp);
+                if (!inserted) it->second = std::max(it->second, entry.max_timestamp);
+            }
+            sstable_metadata.push_back(std::move(job.metadata));
+            current_files.push_back(job.path);
         }
         return Status::Ok();
     }
@@ -1947,8 +2077,11 @@ struct Engine::Impl {
 
     // Called by a flush while it holds the global lock and after it published a
     // manifest covering every record written so far: the older segments can be
-    // dropped, and later commits continue in a fresh one.
-    bool RotateWalLocked() {
+    // dropped, and later commits continue in a fresh one. With `prune` false
+    // the segment is only sealed: records written while the SSTables are built
+    // land in the new segment, and the sealed one is dropped by a later publish
+    // once a manifest covers them.
+    bool RotateWalLocked(bool prune = true) {
         const uint64_t next = wal_segment + 1;
         const auto path = WalSegmentPath(wal_dir, next);
         const int fd =
@@ -1964,12 +2097,30 @@ struct Engine::Impl {
         // Deleting the retired segments does not depend on the directory sync
         // succeeding: the manifest already covers them either way.
         const bool synced = SyncDirectory(wal_dir);
+        if (prune) {
+            for (const uint64_t number : ListWalSegments()) {
+                if (number >= wal_segment) continue;
+                std::error_code ec;
+                std::filesystem::remove(WalSegmentPath(wal_dir, number), ec);
+            }
+        }
+        return synced;
+    }
+
+    void PruneWalBeforeLocked(uint64_t limit) {
         for (const uint64_t number : ListWalSegments()) {
-            if (number >= wal_segment) continue;
+            if (number >= limit) continue;
             std::error_code ec;
             std::filesystem::remove(WalSegmentPath(wal_dir, number), ec);
         }
-        return synced;
+    }
+
+    void PruneSegmentsBeforeLocked(const std::filesystem::path& dir, uint64_t limit) {
+        for (const uint64_t number : ListSegmentNumbers(dir)) {
+            if (number >= limit) continue;
+            std::error_code ec;
+            std::filesystem::remove(WalSegmentPath(dir, number), ec);
+        }
     }
 
     // ---- sharded WAL -------------------------------------------------------
@@ -2212,10 +2363,11 @@ struct Engine::Impl {
     }
 
     // Called by a flush while holding the lock and after the manifest covered
-    // every record written so far.
-    bool RotateShardedWalLocked() {
-        auto rotate = [](const std::filesystem::path& dir, uint64_t* segment,
-                         int* fd) {
+    // every record written so far. With `prune` false the segments are only
+    // sealed; a later publish reclaims those that are already covered.
+    bool RotateShardedWalLocked(bool prune = true) {
+        auto rotate = [prune](const std::filesystem::path& dir, uint64_t* segment,
+                              int* fd) {
             const uint64_t next = *segment + 1;
             const auto path = WalSegmentPath(dir, next);
             const int new_fd =
@@ -2228,10 +2380,12 @@ struct Engine::Impl {
             if (*fd >= 0) ::close(*fd);
             *fd = new_fd;
             *segment = next;
-            for (const uint64_t number : ListSegmentNumbers(dir)) {
-                if (number >= *segment) continue;
-                std::error_code ec;
-                std::filesystem::remove(WalSegmentPath(dir, number), ec);
+            if (prune) {
+                for (const uint64_t number : ListSegmentNumbers(dir)) {
+                    if (number >= *segment) continue;
+                    std::error_code ec;
+                    std::filesystem::remove(WalSegmentPath(dir, number), ec);
+                }
             }
             return true;
         };
@@ -2246,8 +2400,9 @@ struct Engine::Impl {
 
 Engine::Engine(std::shared_ptr<Impl> impl) : impl_(std::move(impl)) {
     impl_->owner = this;
+    impl_->worker_cpus = WorkerCpus(impl_->options.cpu_budget);
     impl_->write_worker = std::thread([this] {
-        PinCurrentThread(impl_->options.cpu_budget, 0);
+        PinCurrentThread(impl_->worker_cpus, 0);
         while (true) {
             std::unique_lock lock(impl_->mutex);
             // 谓词与所有通知点都在全局 mutex 下修改，不会丢失唤醒，无需超时。
@@ -2376,7 +2531,7 @@ Engine::Engine(std::shared_ptr<Impl> impl) : impl_(std::move(impl)) {
         }
     });
     impl_->flush_worker = std::thread([this] {
-        PinCurrentThread(impl_->options.cpu_budget, 1);
+        PinCurrentThread(impl_->worker_cpus, 1);
         while (true) {
             std::unique_lock lock(impl_->mutex);
             impl_->flush_cv.wait(lock, [&] {
@@ -2384,7 +2539,7 @@ Engine::Engine(std::shared_ptr<Impl> impl) : impl_(std::move(impl)) {
             });
             if (impl_->stopping_flush) return;
             impl_->flush_requested = false;
-            const auto flush_status = FlushLocked(true);
+            const auto flush_status = FlushLocked(lock, true);
             const bool flushed = flush_status.ok;
             if (!flushed) impl_->RecordStorageError(flush_status);
             impl_->write_cv.notify_all();
@@ -2402,7 +2557,7 @@ Engine::Engine(std::shared_ptr<Impl> impl) : impl_(std::move(impl)) {
     });
     if (impl_->options.enable_background_compaction) {
         impl_->compaction_worker = std::thread([this] {
-            PinCurrentThread(impl_->options.cpu_budget, 2);
+            PinCurrentThread(impl_->worker_cpus, 2);
             while (true) {
                 std::unique_lock lock(impl_->mutex);
                 impl_->compaction_cv.wait(lock, [&] {
@@ -2586,8 +2741,15 @@ Status Engine::WriteBatch(const std::vector<DataPoint>& points,
     }
     const size_t batch_bytes = points.size() * kPointBytes;
     std::unordered_map<uint64_t, BatchSeriesStats> series_stats;
+    series_stats.reserve(std::min<uint64_t>(points.size(), impl_->options.hot_series_point_limit));
     for (const auto& point : points) {
-        auto& stats = series_stats[point.series_id];
+        auto [it, inserted] = series_stats.try_emplace(point.series_id);
+        auto& stats = it->second;
+        if (inserted) {
+            stats.first_timestamp = point.timestamp_ms;
+        } else if (point.timestamp_ms <= stats.last_timestamp) {
+            return Status::Error("batch timestamps are not strictly increasing");
+        }
         if (++stats.points > impl_->options.hot_series_point_limit) {
             return Status::Error("batch exceeds hot series capacity");
         }
@@ -2598,7 +2760,7 @@ Status Engine::WriteBatch(const std::vector<DataPoint>& points,
         if (!impl_->storage_error.ok) return impl_->storage_error;
         // Waits release the mutex: another writer or ExpireBefore can invalidate
         // this batch. Validate again before reserving capacity, not just once.
-        auto status = impl_->ValidateBatch(points);
+        auto status = impl_->ValidateBatch(points, series_stats);
         if (!status.ok) return status;
         if (impl_->write_queue.size() >= impl_->options.max_pending_batches) {
             FaultPoint("write_queue_wait");
@@ -2609,19 +2771,19 @@ Status Engine::WriteBatch(const std::vector<DataPoint>& points,
         // Only the candidate's series can violate its hot-series reservation.
         // Copying the entire live-series map here costs O(series_count) per
         // batch (10000 allocations in the normal uniform workload).
-        std::unordered_map<uint64_t, uint64_t> projected;
-        projected.reserve(series_stats.size());
-        for (const auto& [series, stats] : series_stats) {
-            (void)stats;
+        for (auto& [series, stats] : series_stats) {
             const auto current = impl_->hot_series_points.find(series);
-            projected.emplace(series, current == impl_->hot_series_points.end()
-                                      ? 0 : current->second);
+            stats.projected_points = current == impl_->hot_series_points.end()
+                                         ? 0
+                                         : current->second;
         }
         for (const auto& pending : impl_->write_queue) {
             reserved_bytes += pending->points.size() * kPointBytes;
-            for (const auto& point : pending->points) {
-                const auto found = projected.find(point.series_id);
-                if (found != projected.end()) ++found->second;
+            for (const auto& [series, pending_stats] : pending->series_stats) {
+                const auto found = series_stats.find(series);
+                if (found != series_stats.end()) {
+                    found->second.projected_points += pending_stats.points;
+                }
             }
         }
         bool pressure = impl_->memtable_bytes >
@@ -2629,7 +2791,8 @@ Status Engine::WriteBatch(const std::vector<DataPoint>& points,
                         reserved_bytes > impl_->options.max_memtable_bytes -
                             batch_bytes - impl_->memtable_bytes;
         for (const auto& [series, stats] : series_stats) {
-            if (projected[series] >
+            (void)series;
+            if (stats.projected_points >
                 impl_->options.hot_series_point_limit - stats.points) {
                 pressure = true;
             }
@@ -2748,10 +2911,42 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
                    std::tie(right.timestamp, right.series_id);
         }
     };
+    // Defer removal until the successor is known: replacing a consumed
+    // root needs one downward repair instead of separate pop and push.
+    struct ScanHeap {
+        std::vector<Item> items;
+        bool pending = false;
+        void Down() {
+            size_t i = 0;
+            const Item value = items[0];
+            const ItemGreater greater;
+            while (i * 2 + 1 < items.size()) {
+                size_t child = i * 2 + 1;
+                if (child + 1 < items.size() && greater(items[child], items[child + 1])) ++child;
+                if (!greater(value, items[child])) break;
+                items[i] = items[child]; i = child;
+            }
+            items[i] = value;
+        }
+        void Finish() {
+            if (!pending) return;
+            pending = false;
+            if (items.size() == 1) { items.pop_back(); return; }
+            items[0] = items.back(); items.pop_back(); Down();
+        }
+        bool empty() { Finish(); return items.empty(); }
+        const Item& top() { Finish(); return items.front(); }
+        void pop() { Finish(); pending = true; }
+        void push(const Item& value) {
+            if (pending) { pending = false; items[0] = value; Down(); }
+            else { items.push_back(value); std::push_heap(items.begin(), items.end(), ItemGreater{}); }
+        }
+    };
     struct StreamState {
         ReadView view;
         std::vector<std::shared_ptr<Source>> sources;
         std::priority_queue<Item, std::vector<Item>, ItemGreater> heap;
+        ScanHeap merge_heap;
         int64_t start{};
         int64_t end{};
         bool single_series_disjoint{false};
@@ -2766,27 +2961,33 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
     // QueryReader keeps its own byte range and buffer; pread is positionless.
     std::unordered_map<const SstableMetadata*, std::shared_ptr<QueryFile>> query_files;
     std::set<uint64_t> unique_series(series_ids.begin(), series_ids.end());
+    // The same series may live in the active MemTable and in one or more
+    // frozen (flushing) MemTables, so emit one source per generation. The
+    // k-way merge below orders them by (timestamp, series_id) and picks the
+    // highest version, so overlapping generations stay correct.
+    const auto add_memtable_source = [&](const std::shared_ptr<const ShardData>& shard,
+                                         uint64_t series_id) {
+        const auto series_it = shard->series.find(series_id);
+        if (series_it == shard->series.end() || !series_it->second) return;
+        const auto& memtable = series_it->second;
+        const size_t mem_index = memtable->LowerBoundIndex(
+            std::max(start, view.cutoff));
+        const size_t mem_end = memtable->LowerBoundIndex(end);
+        if (mem_index >= mem_end) return;
+        auto source = std::make_shared<Source>();
+        source->series_id = series_id;
+        source->memtable = memtable;
+        source->mem_index = mem_index;
+        source->mem_end = mem_end;
+        source->min_timestamp = (*memtable)[mem_index].point.timestamp_ms;
+        source->max_timestamp = (*memtable)[mem_end - 1].point.timestamp_ms;
+        state->sources.push_back(std::move(source));
+    };
     for (const auto series_id : unique_series) {
         const size_t shard_id = impl_->ShardFor(series_id);
-        const auto& shard_series = view.shards[shard_id]->series;
-        const auto series_it = shard_series.find(series_id);
-        if (series_it != shard_series.end() && series_it->second) {
-            auto source = std::make_shared<Source>();
-            const auto& memtable = series_it->second;
-            const size_t mem_index = memtable->LowerBoundIndex(
-                std::max(start, view.cutoff));
-            const size_t mem_end = memtable->LowerBoundIndex(end);
-            if (mem_index < mem_end) {
-                source->series_id = series_id;
-                source->memtable = memtable;
-                source->mem_index = mem_index;
-                source->mem_end = mem_end;
-                source->min_timestamp =
-                    (*memtable)[mem_index].point.timestamp_ms;
-                source->max_timestamp =
-                    (*memtable)[mem_end - 1].point.timestamp_ms;
-                state->sources.push_back(std::move(source));
-            }
+        add_memtable_source(view.shards[shard_id], series_id);
+        for (const auto& frozen : view.immutables) {
+            add_memtable_source(frozen[shard_id], series_id);
         }
         const int64_t effective_start = std::max(start, view.cutoff);
         for (const auto& sstable : view.sstables) {
@@ -2842,7 +3043,11 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
         }
     }
 
-    auto advance = [state](size_t index) {
+    // Select a heap type once per cursor, avoiding per-point dispatch and
+    // preserving the original disjoint single-series machine-code path.
+    const auto make_cursor = [&](auto& chosen_heap) {
+    auto* heap_ptr = &chosen_heap;
+    auto advance = [state, heap_ptr](size_t index) {
         auto& source = *state->sources[index];
         const int64_t cutoff = state->view.cutoff;
         const CommitVersion visible = state->view.version;
@@ -2860,7 +3065,7 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
                 item.timestamp = point.point.timestamp_ms;
                 item.value = point.point.value;
                 item.version = point.version;
-                state->heap.push(item);
+                heap_ptr->push(item);
                 return;
             }
             if (source.remaining == 0) {
@@ -2925,7 +3130,7 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
                 item.timestamp = timestamp;
                 item.value = value;
                 item.version = version;
-                state->heap.push(item);
+                heap_ptr->push(item);
                 return;
             }
             source.file->ReadUvarint();  // series_id 由已校验的索引确定。
@@ -2945,7 +3150,7 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
             item.timestamp = timestamp;
             item.value = disk_value;
             item.version = static_cast<CommitVersion>(disk_version);
-            state->heap.push(item);
+            heap_ptr->push(item);
             return;
         }
     };
@@ -2954,17 +3159,17 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
         first_items.resize(state->sources.size());
         for (size_t i = 0; i < state->sources.size(); ++i) {
             advance(i);
-            if (!state->heap.empty()) {
-                first_items[i] = state->heap.top();
-                state->heap.pop();
+            if (!heap_ptr->empty()) {
+                first_items[i] = heap_ptr->top();
+                heap_ptr->pop();
             }
         }
     } else {
         for (size_t i = 0; i < state->sources.size(); ++i) advance(i);
     }
 
-    *cursor = std::make_unique<Cursor>(
-        [state, advance, first_items = std::move(first_items),
+    return std::make_unique<Cursor>(
+        [state, heap_ptr, advance, first_items = std::move(first_items),
          source_index = size_t{0}]() mutable
             -> std::optional<DataPoint> {
             if (state->single_series_disjoint) {
@@ -2976,29 +3181,29 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
                         return DataPoint{best.series_id, best.timestamp,
                                          best.value};
                     }
-                    if (state->heap.empty()) {
+                    if (heap_ptr->empty()) {
                         ++source_index;
                         continue;
                     }
-                    const Item best = state->heap.top();
-                    state->heap.pop();
+                    const Item best = heap_ptr->top();
+                    heap_ptr->pop();
                     advance(best.source);
                     return DataPoint{best.series_id, best.timestamp,
                                      best.value};
                 }
                 return std::nullopt;
             }
-            if (state->heap.empty()) return std::nullopt;
-            Item best = state->heap.top();
-            state->heap.pop();
+            if (heap_ptr->empty()) return std::nullopt;
+            Item best = heap_ptr->top();
+            heap_ptr->pop();
             advance(best.source);
             // Duplicate timestamps of one series may live in several SSTables;
             // emit a single point, keeping the newest commit version.
-            while (!state->heap.empty() &&
-                   state->heap.top().timestamp == best.timestamp &&
-                   state->heap.top().series_id == best.series_id) {
-                const Item duplicate = state->heap.top();
-                state->heap.pop();
+            while (!heap_ptr->empty() &&
+                   heap_ptr->top().timestamp == best.timestamp &&
+                   heap_ptr->top().series_id == best.series_id) {
+                const Item duplicate = heap_ptr->top();
+                heap_ptr->pop();
                 if (duplicate.version > best.version) best = duplicate;
                 advance(duplicate.source);
             }
@@ -3009,6 +3214,9 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
             state.reset();
             lease.reset();
         });
+    };
+    *cursor = unique_series.size() > 1
+        ? make_cursor(state->merge_heap) : make_cursor(state->heap);
     return Status::Ok();
 } catch (const std::system_error& error) {
     return Status::Error(error.what());
@@ -3034,53 +3242,93 @@ Status Engine::Aggregate(const std::vector<uint64_t>& series_ids, int64_t start,
         double min{std::numeric_limits<double>::infinity()};
         double max{-std::numeric_limits<double>::infinity()};
     };
-    std::map<std::pair<int64_t, uint64_t>, Bucket> buckets;
+    // Scan is globally ordered by (timestamp, series). Keep states only for
+    // the current time window, emitting ordered materialized output at its end.
+    // Output remains eager to preserve Aggregate's error and API semantics.
+    std::map<uint64_t, Bucket> buckets;
+    std::vector<AggregateResult> results;
+    struct Spool {
+        FILE* file = nullptr;
+        std::array<char, 65536> buffer{};
+        ~Spool() { if (file) std::fclose(file); }
+    };
+    std::shared_ptr<Spool> spool;
+    const auto append_result = [&](const AggregateResult& result) {
+        if (!spool && results.size() < 16384) {
+            results.push_back(result); return;
+        }
+        if (!spool) {
+            // Same filesystem as the database. Unlink immediately: closing
+            // the last cursor or a process crash releases its private output.
+            spool = std::make_shared<Spool>();
+            std::string pattern = (impl_->root / ".aggregate-spool-XXXXXX").string();
+            const int fd = ::mkstemp(pattern.data());
+            if (fd < 0) throw std::system_error(errno, std::generic_category(), "create aggregate spool");
+            if (::unlink(pattern.c_str()) != 0) {
+                const int error = errno; ::close(fd);
+                throw std::system_error(error, std::generic_category(), "unlink aggregate spool");
+            }
+            FILE* file = ::fdopen(fd, "w+b");
+            if (!file) { const int error = errno; ::close(fd); throw std::system_error(error, std::generic_category(), "open aggregate spool"); }
+            spool->file = file;
+            if (std::setvbuf(file, spool->buffer.data(), _IOFBF, spool->buffer.size()) != 0)
+                throw std::runtime_error("aggregate spool buffer failed");
+            if (std::fwrite(results.data(), sizeof(AggregateResult), results.size(), file) != results.size())
+                throw std::runtime_error("aggregate spool write failed");
+            std::vector<AggregateResult>().swap(results);
+        }
+        if (std::fwrite(&result, sizeof(result), 1, spool->file) != 1)
+            throw std::runtime_error("aggregate spool write failed");
+    };
+    int64_t current_start = 0;
+    bool have_window = false;
+    auto emit = [&]() {
+        const Int128 wide_end = static_cast<Int128>(current_start) + window_ms;
+        const int64_t bucket_end = wide_end > static_cast<Int128>(end)
+            ? end : static_cast<int64_t>(wide_end);
+        for (const auto& [id, state] : buckets) {
+            double value = 0;
+            if (operation == AggregateOp::Count) value = static_cast<double>(state.count);
+            else if (operation == AggregateOp::Sum) value = state.sum;
+            else if (operation == AggregateOp::Avg) value = state.sum / state.count;
+            else if (operation == AggregateOp::Min) value = state.min;
+            else value = state.max;
+            append_result({id, current_start, bucket_end, value, state.count});
+        }
+        buckets.clear();
+    };
     while (auto point = scan->NextPoint()) {
-        // 128-bit intermediates: [start, end) can span more than INT64_MAX, so
-        // timestamp - start, quotient * window and the bucket start all leave the
-        // 64-bit range before being clamped back into it.
         const Int128 offset = static_cast<Int128>(point->timestamp_ms) - start;
         Int128 quotient = offset / window_ms;
-        if (offset < 0 && offset % window_ms != 0) --quotient;  // floor
-        const Int128 bucket_start =
-            static_cast<Int128>(start) + quotient * window_ms;
-        if (bucket_start < static_cast<Int128>(
-                               std::numeric_limits<int64_t>::min()) ||
-            bucket_start > static_cast<Int128>(
-                               std::numeric_limits<int64_t>::max())) {
+        if (offset < 0 && offset % window_ms != 0) --quotient;
+        const Int128 wide_start = static_cast<Int128>(start) + quotient * window_ms;
+        if (wide_start < static_cast<Int128>(std::numeric_limits<int64_t>::min()) ||
+            wide_start > static_cast<Int128>(std::numeric_limits<int64_t>::max()))
             return Status::Error("aggregate bucket range overflow");
-        }
-        auto& bucket_state = buckets[{static_cast<int64_t>(bucket_start),
-                                      point->series_id}];
-        ++bucket_state.count;
-        bucket_state.sum += point->value;
-        bucket_state.min = std::min(bucket_state.min, point->value);
-        bucket_state.max = std::max(bucket_state.max, point->value);
+        const auto bucket_start = static_cast<int64_t>(wide_start);
+        if (have_window && bucket_start != current_start) emit();
+        current_start = bucket_start; have_window = true;
+        auto& state = buckets[point->series_id];
+        ++state.count; state.sum += point->value;
+        state.min = std::min(state.min, point->value);
+        state.max = std::max(state.max, point->value);
     }
-    std::vector<AggregateResult> results;
-    for (auto& [key, bucket_state] : buckets) {
-        double result = 0.0;
-        if (operation == AggregateOp::Count) {
-            result = static_cast<double>(bucket_state.count);
-        } else if (operation == AggregateOp::Sum || operation == AggregateOp::Avg) {
-            result = bucket_state.sum;
-            if (operation == AggregateOp::Avg) result /= bucket_state.count;
-        } else if (operation == AggregateOp::Min) {
-            result = bucket_state.min;
-        } else {
-            result = bucket_state.max;
-        }
-        // The last bucket is truncated at `end`, and key.first + window can
-        // overflow int64_t, so the clamp runs in 128 bits.
-        const Int128 bucket_end = static_cast<Int128>(key.first) + window_ms;
-        const int64_t clamped_end =
-            bucket_end > static_cast<Int128>(end)
-                ? end
-                : static_cast<int64_t>(bucket_end);
-        results.push_back({key.second, key.first, clamped_end, result,
-                           bucket_state.count});
+    if (have_window) emit();
+    if (spool) {
+        // Complete all input validation and buffered writes before publishing.
+        if (std::fflush(spool->file) != 0 || std::fseek(spool->file, 0, SEEK_SET) != 0)
+            return Status::Error("aggregate spool flush/seek failed");
+        std::function<std::optional<AggregateResult>()> generator = [spool]() -> std::optional<AggregateResult> {
+            AggregateResult result{};
+            const size_t bytes = std::fread(&result, 1, sizeof(result), spool->file);
+            if (bytes == sizeof(result)) return result;
+            if (bytes != 0 || std::ferror(spool->file)) throw std::runtime_error("aggregate spool read failed");
+            return std::nullopt;
+        };
+        *cursor = std::make_unique<Cursor>(std::move(generator));
+    } else {
+        *cursor = std::make_unique<Cursor>(std::move(results));
     }
-    *cursor = std::make_unique<Cursor>(std::move(results));
     return Status::Ok();
 } catch (const std::system_error& error) {
     return Status::Error(error.what());
@@ -3207,12 +3455,22 @@ Status Engine::ExpireBefore(int64_t cutoff, CommitVersion* version) {
     return Status::Ok();
 }
 
-Status Engine::FlushLocked(bool incremental) {
+Status Engine::FlushLocked(std::unique_lock<std::mutex>& lock, bool incremental) {
     const NsTimer flush_timer(&impl_->flush_ns);
     (void)incremental;
     if (impl_->closed) return Status::Error("engine is closed");
     if (!impl_->storage_error.ok) return impl_->storage_error;
+    // Another flush may be building SSTables with the mutex released. Wait for
+    // it instead of freezing a second generation: one in-flight flush keeps the
+    // manifest order and the memory footprint simple. Close() performs its
+    // final flush with `closing` set, so closing is not an error here.
+    impl_->flush_done_cv.wait(lock, [&] {
+        return !impl_->flushing || impl_->closed || !impl_->storage_error.ok;
+    });
+    if (impl_->closed) return Status::Error("engine is closed");
+    if (!impl_->storage_error.ok) return impl_->storage_error;
 
+    const auto freeze_lock_started = std::chrono::steady_clock::now();
     struct Job {
         size_t shard_id{};
         std::shared_ptr<ShardData> data;
@@ -3241,102 +3499,182 @@ Status Engine::FlushLocked(bool incremental) {
         jobs.push_back(std::move(job));
     }
 
-    // The per-shard SSTables are independent, so the four writes run
-    // concurrently instead of rotating through one shard at a time.
-    std::vector<std::thread> writers;
-    for (const auto& job : jobs) {
-        writers.emplace_back([this, job] {
-            SstableWriter writer;
-            if (!writer.Open(job->temp)) {
-                job->status = Status::Error("cannot create SSTable");
-                return;
-            }
-            for (const auto& [_, points] : job->data->series) {
-                for (const auto& value : *points) {
-                    if (value.version <= impl_->last_flushed_version) continue;
-                    writer.Append(value.point.series_id,
-                                  value.point.timestamp_ms, value.point.value,
-                                  value.version);
-                }
-            }
-            if (writer.count == 0) {
-                writer.Discard();
-                std::error_code discard_ec;
-                std::filesystem::remove(job->temp, discard_ec);
-                return;
-            }
-            if (!writer.Finish()) {
-                std::error_code discard_ec;
-                std::filesystem::remove(job->temp, discard_ec);
-                job->status = Status::Error("SSTable write failed");
-                return;
-            }
-            if (!SyncFile(job->temp)) {
-                job->status = Status::Error("SSTable sync failed");
-                return;
-            }
-            std::error_code ec;
-            FaultPoint("sstable_before_rename");
-            std::filesystem::rename(job->temp, job->file, ec);
-            if (ec) {
-                job->status = Status::Error("SSTable publish failed");
-                return;
-            }
-            if (!SyncDirectory(job->file.parent_path())) {
-                job->status = Status::Error("SSTable directory sync failed");
-                return;
-            }
-            FaultPoint("sstable_after_rename");
-            auto metadata =
-                std::make_shared<SstableMetadata>(std::move(writer.metadata));
-            metadata->path = job->file;
-            metadata->shard_id = job->shard_id;
-            metadata->level = 0;
-            job->metadata = std::move(metadata);
-            job->written = true;
-        });
-    }
-    for (auto& writer : writers) writer.join();
-
-    std::vector<std::filesystem::path> new_files;
-    std::vector<std::shared_ptr<SstableMetadata>> published_metadata;
-    for (const auto& job : jobs) {
-        if (!job->status.ok) return job->status;
-        if (!job->written) continue;
-        new_files.push_back(job->file);
-        published_metadata.push_back(job->metadata);
-    }
-    for (auto& covered : impl_->covered_commit_versions) {
-        covered = impl_->next_version - 1;
-    }
-    impl_->metadata_covered_commit_version = impl_->next_version - 1;
-    impl_->current_files.insert(impl_->current_files.end(),
-                                new_files.begin(), new_files.end());
-    auto status = impl_->PublishManifestLocked(impl_->current_files,
-                                               published_metadata);
-    if (!status.ok) {
-        impl_->RecordStorageError(status);
-        return status;
-    }
-    FaultPoint("flush_after_manifest");
-    impl_->sstable_metadata.insert(impl_->sstable_metadata.end(),
-                                   published_metadata.begin(),
-                                   published_metadata.end());
-    impl_->last_flushed_version = impl_->next_version - 1;
-    impl_->points_since_flush = 0;
-    impl_->hot_series_points.clear();
-    impl_->ClearMemtableLocked();
-    ++impl_->flush_count;
-    impl_->write_cv.notify_all();
-    // A failed directory sync can leave the next WAL name non-durable. Do not
-    // acknowledge further writes to that fd even though this flush is durable.
-    const bool rotated = impl_->sharded_wal ? impl_->RotateShardedWalLocked()
-                                            : impl_->RotateWalLocked();
-    if (!rotated) {
+    // Locked phase 1 - Freeze: the shard snapshots captured above become
+    // immutable, new writes go to a fresh MemTable, and readers keep merging
+    // the frozen generation until the manifest below covers it. Writers are
+    // woken as soon as the new (empty) MemTable is in place.
+    //
+    // The WAL of the frozen generation is sealed here, before the lock is
+    // released: writes that arrive while the SSTables are built must land in a
+    // fresh segment. Rotating only after the publish would delete a segment
+    // that also holds those newer (not yet covered) commits.
+    const uint64_t sealed_wal = impl_->wal_segment;
+    const std::vector<uint64_t> sealed_shard_wal = impl_->shard_wal_segment;
+    const uint64_t sealed_commit_wal = impl_->commit_wal_segment;
+    const bool sealed = impl_->sharded_wal ? impl_->RotateShardedWalLocked(false)
+                                           : impl_->RotateWalLocked(false);
+    if (!sealed) {
         auto error = Status::Error("WAL rotation failed; reopen required");
         impl_->RecordStorageError(error);
         return error;
     }
+    const CommitVersion freeze_version = impl_->next_version - 1;
+    const size_t frozen_index = impl_->immutable_shards.size();
+    {
+        impl_->immutable_shards.push_back(impl_->shards);
+        impl_->ClearMemtableLocked();
+        impl_->points_since_flush = 0;
+        impl_->hot_series_points.clear();
+        impl_->flushing = true;
+        impl_->write_cv.notify_all();
+    }
+
+    // Phase 2 - Build SSTables, releasing the lock only for the bulk profile.
+    // The snapshots in `jobs` own their
+    // data, so no other thread can mutate it while the mutex is released.
+    impl_->flush_lock_ns += static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now() - freeze_lock_started).count());
+    uint64_t local_flush_write_ns = 0;
+    const bool unlocked_build = impl_->options.unlocked_flush;
+    if (unlocked_build) lock.unlock();
+    {
+        // Keep timing local while unlocked; GetStats reads shared counters
+        // under mutex, so updating them here would be a data race.
+        const NsTimer write_timer(&local_flush_write_ns);
+        std::vector<std::thread> writers;
+        for (const auto& job : jobs) {
+            writers.emplace_back([this, job] {
+                SstableWriter writer;
+                if (!writer.Open(job->temp)) {
+                    job->status = Status::Error("cannot create SSTable");
+                    return;
+                }
+                for (const auto& [_, points] : job->data->series) {
+                    for (const auto& value : *points) {
+                        if (value.version <= impl_->last_flushed_version) continue;
+                        writer.Append(value.point.series_id,
+                                      value.point.timestamp_ms, value.point.value,
+                                      value.version);
+                    }
+                }
+                if (writer.count == 0) {
+                    writer.Discard();
+                    std::error_code discard_ec;
+                    std::filesystem::remove(job->temp, discard_ec);
+                    return;
+                }
+                if (!writer.Finish()) {
+                    std::error_code discard_ec;
+                    std::filesystem::remove(job->temp, discard_ec);
+                    job->status = Status::Error("SSTable write failed");
+                    return;
+                }
+                if (!SyncFile(job->temp)) {
+                    job->status = Status::Error("SSTable sync failed");
+                    return;
+                }
+                std::error_code ec;
+                FaultPoint("sstable_before_rename");
+                std::filesystem::rename(job->temp, job->file, ec);
+                if (ec) {
+                    job->status = Status::Error("SSTable publish failed");
+                    return;
+                }
+                if (!SyncDirectory(job->file.parent_path())) {
+                    job->status = Status::Error("SSTable directory sync failed");
+                    return;
+                }
+                FaultPoint("sstable_after_rename");
+                auto metadata =
+                    std::make_shared<SstableMetadata>(std::move(writer.metadata));
+                metadata->path = job->file;
+                metadata->shard_id = job->shard_id;
+                metadata->level = 0;
+                job->metadata = std::move(metadata);
+                job->written = true;
+            });
+        }
+        for (auto& writer : writers) writer.join();
+    }
+    if (unlocked_build) lock.lock();
+    impl_->flush_write_ns += local_flush_write_ns;
+    if (!unlocked_build) impl_->flush_lock_ns += local_flush_write_ns;
+
+    const auto release_flush = [&] {
+        impl_->flushing = false;
+        impl_->flush_done_cv.notify_all();
+    };
+    if (!impl_->storage_error.ok) {
+        release_flush();
+        return impl_->storage_error;
+    }
+
+    std::vector<std::filesystem::path> new_files;
+    std::vector<std::shared_ptr<SstableMetadata>> published_metadata;
+    for (const auto& job : jobs) {
+        if (!job->status.ok) {
+            // The frozen generation stays readable; WAL is not rotated, so a
+            // reopen replays the writes that these SSTables would have covered.
+            release_flush();
+            return job->status;
+        }
+        if (!job->written) continue;
+        new_files.push_back(job->file);
+        published_metadata.push_back(job->metadata);
+    }
+
+    // Locked phase 3 - Publish. The manifest is the point where the frozen
+    // generation becomes durable as SSTables, so everything below runs under
+    // the global mutex and the frozen generation is dropped only afterwards.
+    Status status = Status::Ok();
+    {
+        const NsTimer lock_timer(&impl_->flush_lock_ns);
+        impl_->current_files.insert(impl_->current_files.end(),
+                                    new_files.begin(), new_files.end());
+        status = impl_->PublishManifestLocked(impl_->current_files,
+                                              published_metadata);
+        if (status.ok) {
+            // Only advance the WAL coverage after the manifest is durable:
+            // on failure the WAL must still be replayed on reopen.
+            for (auto& covered : impl_->covered_commit_versions) {
+                covered = freeze_version;
+            }
+            impl_->metadata_covered_commit_version = freeze_version;
+            FaultPoint("flush_after_manifest");
+            impl_->sstable_metadata.insert(impl_->sstable_metadata.end(),
+                                           published_metadata.begin(),
+                                           published_metadata.end());
+            // Only the version that was frozen is durable in these SSTables;
+            // writes that arrived during the flush belong to the next
+            // generation.
+            impl_->last_flushed_version = freeze_version;
+            ++impl_->flush_count;
+            // The manifest is durable, so readers may drop the frozen
+            // generation.
+            impl_->immutable_shards.erase(impl_->immutable_shards.begin() +
+                                          frozen_index);
+            // The manifest now covers the frozen generation: segments older
+            // than the one sealed at freeze are reclaimable. The sealed
+            // segment itself stays until a later publish covers the writes
+            // that arrived while this flush was building SSTables.
+            if (impl_->sharded_wal) {
+                for (size_t i = 0; i < sealed_shard_wal.size(); ++i) {
+                    impl_->PruneSegmentsBeforeLocked(impl_->ShardWalDir(i),
+                                                     sealed_shard_wal[i]);
+                }
+                impl_->PruneSegmentsBeforeLocked(impl_->commit_wal_dir,
+                                                 sealed_commit_wal);
+            } else {
+                impl_->PruneWalBeforeLocked(sealed_wal);
+            }
+            release_flush();
+            impl_->write_cv.notify_all();
+        } else {
+            impl_->RecordStorageError(status);
+            release_flush();
+        }
+    }
+    if (!status.ok) return status;
     return Status::Ok();
 }
 Status Engine::CompactRoundLocked(std::unique_lock<std::mutex>& lock,
@@ -3387,8 +3725,8 @@ Status Engine::CompactRoundLocked(std::unique_lock<std::mutex>& lock,
 }
 
 Status Engine::Flush() {
-    std::lock_guard lock(impl_->mutex);
-    const auto status = FlushLocked(true);
+    std::unique_lock lock(impl_->mutex);
+    const auto status = FlushLocked(lock, true);
     if (!status.ok) impl_->RecordStorageError(status);
     impl_->write_cv.notify_all();
     return status;
@@ -3458,8 +3796,8 @@ Status Engine::Close() {
     }
     if (impl_->flush_worker.joinable()) impl_->flush_worker.join();
     if (impl_->compaction_worker.joinable()) impl_->compaction_worker.join();
-    std::lock_guard lock(impl_->mutex);
-    auto status = FlushLocked(true);
+    std::unique_lock lock(impl_->mutex);
+    auto status = FlushLocked(lock, true);
     // 关闭前回收已无查询引用的过期 / 被合并 SST。后台 GC 只在 Flush 或
     // Compaction 之后运行；若最后一次 Compaction 时恰有查询持有旧文件，它们
     // 会一直留到下次打开。存储错误时 GC 自行跳过；仍被存活游标引用或删除
@@ -3569,21 +3907,25 @@ Status Engine::GetStats(EngineStats* stats) const {
         stats->mutable_points += impl_->shards[i]->point_count();
     }
     stats->immutable_points = 0;
+    for (const auto& frozen : impl_->immutable_shards) {
+        for (const auto& shard : frozen) {
+            stats->immutable_points += shard->point_count();
+        }
+    }
     stats->wal_bytes = wal_bytes;
     stats->wal_bytes_replayed = impl_->wal_bytes_replayed;
     stats->wal_syncs = impl_->wal_syncs;
     stats->wal_sync_ns = impl_->wal_sync_ns;
     stats->wal_bytes_written = impl_->wal_bytes_written;
     stats->flush_ns = impl_->flush_ns;
+    stats->flush_lock_ns = impl_->flush_lock_ns;
+    stats->flush_write_ns = impl_->flush_write_ns;
     stats->compaction_ns = impl_->compaction_ns;
     uint64_t series_entries = 0;
     uint64_t page_entries = 0;
     for (const auto& sstable : impl_->sstable_metadata) {
         series_entries += sstable->series.size();
-        for (const auto& [series_id, entry] : sstable->series) {
-            (void)series_id;
-            page_entries += entry.pages.size();
-        }
+        page_entries += sstable->page_index_entry_count;
     }
     stats->series_index_entries = series_entries;
     stats->page_index_entries = page_entries;

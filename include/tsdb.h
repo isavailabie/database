@@ -47,6 +47,7 @@ public:
     explicit Cursor(std::function<std::optional<DataPoint>()> generator,
                     std::function<void()> close_callback);
     explicit Cursor(std::vector<AggregateResult> results);
+    explicit Cursor(std::function<std::optional<AggregateResult>()> generator);
 
     std::optional<DataPoint> NextPoint();
     std::optional<AggregateResult> NextAggregate();
@@ -59,6 +60,7 @@ private:
     std::function<std::optional<DataPoint>()> point_generator_;
     std::function<void()> close_callback_;
     std::vector<AggregateResult> aggregates_;
+    std::function<std::optional<AggregateResult>()> aggregate_generator_;
     size_t index_{0};
     bool aggregate_{false};
     bool closed_{false};
@@ -86,6 +88,13 @@ struct Options {
     // Per-shard WAL + global commit log. Off by default: the single global WAL
     // stays the production path until the sharded protocol has been soaked.
     bool sharded_wal{false};
+    // One implementation, two explicit profiles. Service defaults to the
+    // conservative locked build; single-writer bulk import opts into overlap.
+#if defined(TSDB_DEFAULT_UNLOCKED_FLUSH) && TSDB_DEFAULT_UNLOCKED_FLUSH
+    bool unlocked_flush{true};
+#else
+    bool unlocked_flush{false};
+#endif
 };
 
 struct EngineStats {
@@ -100,6 +109,12 @@ struct EngineStats {
     uint64_t wal_sync_ns{};        // time inside the WAL fsync
     uint64_t wal_bytes_written{};  // bytes appended to the WAL since open
     uint64_t flush_ns{};           // time inside FlushLocked (including publish)
+    // Flush is split into a short locked phase (freeze + publish) and an
+    // unlocked phase that builds the SSTables. These counters make the split
+    // observable: flush_lock_ns measures global mutex hold time, not the sum
+    // of individual writer waits.
+    uint64_t flush_lock_ns{};
+    uint64_t flush_write_ns{};
     uint64_t compaction_ns{};      // time inside compaction rounds
     // RSS composition: how many index entries the live SSTables hold. Each
     // series entry carries its own page vector, so this is what makes the
@@ -181,7 +196,7 @@ public:
 private:
     struct Impl;
     explicit Engine(std::shared_ptr<Impl> impl);
-    Status FlushLocked(bool incremental = true);
+    Status FlushLocked(std::unique_lock<std::mutex>& lock, bool incremental = true);
     Status CompactRoundLocked(std::unique_lock<std::mutex>& lock,
                               size_t threshold);
     // Shared so that a Cursor created by Scan can keep the engine state alive

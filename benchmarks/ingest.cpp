@@ -37,7 +37,7 @@ uint64_t Unsigned(const std::string& text) {
 struct Args {
     size_t points{100000};
     uint64_t series{10000};
-    size_t batch_points{1000};
+    size_t batch_points{16000};
     uint64_t hot_series{0};
     double hot_fraction{0.0};
     std::filesystem::path path;
@@ -124,9 +124,12 @@ int Run(const Args& args) {
         std::filesystem::remove_all(args.path);
     }
 
+    // v3 was the best 100M/16k configuration in the three-round comparison:
+    // keep the larger MemTable only for the 8-series hot workload.
+    const size_t memtable_max_points = args.hot_series > 0 ? 400000 : 200000;
     tsdb::Status status;
     auto engine = tsdb::Engine::Open(
-        args.path, tsdb::Options{.shard_count = 4, .memtable_max_points = 100000, .wal_dir = args.wal_dir, .sharded_wal = args.sharded_wal},
+        args.path, tsdb::Options{.shard_count = 4, .memtable_max_points = memtable_max_points, .wal_dir = args.wal_dir, .sharded_wal = args.sharded_wal, .unlocked_flush = true},
         &status);
     if (!status.ok || !engine) {
         std::cerr << status.message << '\n';
@@ -209,6 +212,7 @@ int Run(const Args& args) {
         std::cout << "points=" << args.points << " series=" << args.series
                   << " hot_series=" << args.hot_series
                   << " batch_points=" << args.batch_points
+              << " unlocked_flush=1"
                   << " seconds=" << write_seconds
                   << " throughput="
                   << static_cast<double>(args.points) / write_seconds
@@ -275,7 +279,7 @@ int Run(const Args& args) {
     const auto recovery_started = bench::Clock::now();
     status = tsdb::Status::Ok();
     auto reopened = tsdb::Engine::Open(
-        args.path, tsdb::Options{.shard_count = 4, .memtable_max_points = 100000, .wal_dir = args.wal_dir, .sharded_wal = args.sharded_wal},
+        args.path, tsdb::Options{.shard_count = 4, .memtable_max_points = memtable_max_points, .wal_dir = args.wal_dir, .sharded_wal = args.sharded_wal, .unlocked_flush = true},
         &status);
     if (!status.ok || !reopened) {
         std::cerr << "recovery failed: " << status.message << '\n';
@@ -306,6 +310,7 @@ int Run(const Args& args) {
     std::cout << "points=" << args.points << " series=" << args.series
               << " hot_series=" << args.hot_series
               << " batch_points=" << args.batch_points
+              << " unlocked_flush=1"
               << " seconds=" << total_seconds << " throughput=" << throughput
               << " write_seconds=" << write_seconds
               << " write_throughput=" << write_throughput
@@ -322,6 +327,8 @@ int Run(const Args& args) {
               << " recovery_seconds=" << recovery_seconds
               << " flush_count=" << stats.flush_count
               << " flush_ms=" << stats.flush_ns / 1000000.0
+              << " flush_lock_ms=" << stats.flush_lock_ns / 1000000.0
+              << " flush_write_ms=" << stats.flush_write_ns / 1000000.0
               << " compaction_count=" << stats.compaction_count
               << " compaction_ms=" << stats.compaction_ns / 1000000.0
               << " wal_syncs=" << stats.wal_syncs

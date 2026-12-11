@@ -38,7 +38,7 @@ def main():
     parser.add_argument('--binary-dir', type=Path, required=True)
     parser.add_argument('--source', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--batch-points', type=int, choices=(16000, 32000), default=32000)
+    parser.add_argument('--batch-points', type=int, choices=(16000, 32000, 100000), default=32000)
     args = parser.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)

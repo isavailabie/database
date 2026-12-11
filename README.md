@@ -1,122 +1,83 @@
 # 时序数据存储引擎
 
-单机时序数据存储引擎，支持顺序写入、批次原子性、范围扫描、窗口聚合、过期清理和崩溃恢复。
+单机 C++20 时序引擎，支持原子批次写入、范围扫描、五种窗口聚合、过期清理、并发读取和崩溃恢复。架构、实验及限制见[时序数据系统汇报](时序数据系统汇报.md)。
 
-架构、关键设计、优化与 benchmark 结果见[汇报文档](时序数据系统汇报.md)。
+<!-- CURRENT_VALIDATION_START -->
+## 当前版本与验收状态（2026-12-09）
 
-## 版本保留与默认配置（2026-12-06）
+根目录已收敛为一套实现，服务默认持锁 Flush，导入驱动显式启用锁外 SST 构建；16k、32k、100k 是同一实现的批次参数。默认导入批次 16k。100k 不保证各项指标更好，必须分别报告吞吐、延迟和内存。
 
-后续维护建议只保留当前候选引擎的一套源码，默认导入/容量批次采用 **16k**，吞吐优先时通过
-`--batch-points 32000` 选择 **32k**。16k 与 32k 使用同一候选引擎，是配置选择，不需要复制两套实现。
-历史实现交由 Git 保存，原始实验日志保留作对照证据。
+冻结候选的 41 文件清单摘要为 `1b8c775d3aef6954de0bd6747b4365b1ee6c5876ae621325c86f14fd918936ec`。根目录 38 个运行／测试／驱动文件与已测文件逐字节一致；另三项是候选旧说明和两个不用的 v1 脚本。详见 [交付源码核对](experiments/final-validation-20261208/DELIVERY-SOURCE-PROOF.json)。旧根目录及候选均有完整压缩备份，不再维护并列实现。
 
-| 配置 | 适用取舍 | 四核、三轮导入对照 |
+| 验证范围 | 本次状态 | 口径 |
 | --- | --- | --- |
-| 16k，建议默认 | 受控三轮导入的写入请求 p99 较低 | 均匀/热点吞吐中位数约 154.7/177.6 万点/s |
-| 32k，可选 | 优先导入吞吐，接受三轮导入中更高的请求 p99 与热点 RSS | 吞吐中位数约提高 1.7%/6.4%；均匀结果存在波动重叠 |
+| 冻结版本资格测试 | 128 阶段完成，独立审计通过 | 两种 Flush 默认配置、三轮完整 CTest、额外崩溃与压力、三批次尾批、独立逐值模型与三轮专项 |
+| Linux ASAN / UBSAN | 13/13 通过 | 泄漏检查开启；初次缺运行库的构建失败记录保留，补齐用户目录运行库后完整重跑 |
+| 当前版本 16k 完整验收 | 已完成，见 [16k 单项门槛](experiments/final-validation-20261208/evidence/16k-summary.json) | 新建一亿点，均匀／热点各一小时；随后十二亿点、两小时增长、全值及查询 |
+| 当前版本 32k 完整验收 | 等待磁盘空间 | 独立新库，同一源码；不能转记 16k 成绩 |
+| 当前版本 100k 完整验收 | 延后，首轮 push 后最后运行 | 不阻塞中午交付；完成后再补数据和文档并 push |
+| 历史优化长测 | 九组实测、十八组匹配非空 WAL 均完成审计 | 属于旧候选；九组十二亿点写 RSS 超限，一组增长时长超限，均保留 |
 
-当前工作区仍保留根目录基线与 `experiments/aggressive-candidate/` 候选快照，**源码目录尚未合并或删除**。
-本次仅记录维护决策。下面根目录构建命令仍构建基线；运行候选版可使用：
+上述状态不能解释成当前版本三个批次已全部验收，也不能解释成所有资源门槛通过。用户已明确暂缓修复十二亿点写入的 512 MiB 门槛；最终仍按实测报告。
+<!-- CURRENT_VALIDATION_END -->
 
-```bash
-cmake -S experiments/aggressive-candidate -B build/candidate -DCMAKE_BUILD_TYPE=Release
-cmake --build build/candidate --parallel 4
-# 明确选择推荐的 16k 导入配置；吞吐优先时将 16000 改为 32000。
-./build/candidate/tsdb_bench 100000000 --series 10000 --batch-points 16000 --path /path/to/new-db
-```
+## 官方功能验收
 
-候选导入/容量驱动默认 16k，但 runner 或验收脚本会显式覆盖批次；mixed 固定为 100 点/批。
-2026-12-06 已分别完成 **16k 和 32k** 的完整候选验收，原始日志与结论各自保留。
+Linux 上使用官方 standard 套件，命令及性能对照口径见 [benchmark 说明](benchmark/README.md#官方正确性入口与性能对照)。2026-12-11 官方 standard 全部 21/21 用例通过，耗时 45.04 秒。见[原始报告](benchmark/official/results/standard-fa40f14.json)。
 
-### 16k 与 32k 验收结论分别保留
+## 构建和测试
 
-| 验收项目 | 16k，推荐默认 | 32k，吞吐选项 |
-| --- | --- | --- |
-| 一亿点，均匀/热点各一小时、4 写 16 读、并发清理 | 通过；每种清理 60 次、错误 0 | 通过；每种清理 60 次、错误 0 |
-| 长期库独立值、时间戳与批次校验 | 328,704,820 点通过 | 329,290,020 点通过 |
-| 一亿点非空 WAL 异常恢复 Open，均匀/热点 | 14.18 / 13.27 s | 14.28 / 13.46 s |
-| 十二亿点、两小时增长、独立全量值校验 | 数据通过 | 数据通过 |
-| 100 次预热后联合查询经验 p50/p95/p99 | 1.564 / 1.570 / 1.574 s | 1.576 / 1.591 / 1.621 s |
-| 十二亿点新进程 Open | 196.95 s | 193.98 s |
-| 十二亿点只读复核完整峰值 RSS | 513.38 MiB，超过 512 MiB | 515.32 MiB，超过 512 MiB |
-| 十二亿点写入峰值 RSS | OS 完整峰值 536.68 MiB，超限 | Close 前已观测 542.29 MiB，超限；为完整峰值下界 |
-
-两种配置的一亿点阶段 RSS 均通过 512 MiB 门槛；十二亿点均未通过该内存门槛。
-容量 Open 超过 60 秒单独报告，课程 60 秒恢复门槛的测试规模是一亿点。
-查询每次返回一千万点，分位数仅描述全量校验预热后的 100 次样本。
-原基线与候选的服务器回归均 9/9，每版覆盖 77 个功能用例和 230 次故障注入；16k 候选预检另行重跑通过。
-
-完整负载各一轮，不足以证明两种配置谁稳定更快。此前三轮热点导入中 16k 的 RSS 中位数较低，
-但本轮单次热点导入/混合 RSS 更高，不能声称 16k 总是省内存。物理 SSD 型号仍未独立确认。
-两种批次共享候选引擎，保留两种结论不需要复制源码；当前源码目录尚未合并。
-
-详见[汇报第 8.2 节](时序数据系统汇报.md#82-16k-与-32k-分别验收结论2026-12-06)、
-[实验记录](experiments/aggressive-candidate/EXPERIMENT.md)、
-[16k 审计汇总](experiments/server-results/20261206/course-16k-4cpu-20261206/verified-summary.json)与
-[32k 审计汇总](experiments/server-results/20261205/course-final-4cpu-20261205/verified-summary.json)。
-
-## 环境要求
-
-- CMake 3.16 或更高版本
-- 支持 C++20 的 C++ 编译器
-- Python 3.9 或更高版本（运行 Python benchmark 测试与 runner 时需要）
-- Linux 或 WSL2（完整验收依赖 taskset、/proc 和 GNU /usr/bin/time）
-
-## 构建
+需要 CMake 3.16+、C++20 编译器、Python 3.9+。完整服务器验收需要 Linux、taskset、GNU time 和 `/proc`。
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 4
-```
-
-未指定构建类型时项目默认使用 Release。性能测试应使用 Release 构建。
-
-## 运行测试
-
-运行完整测试套件：
-
-```bash
 ctest --test-dir build --output-on-failure
 ```
 
-运行 C++ 功能测试或按名称筛选单项：
+默认 `TSDB_DEFAULT_UNLOCKED_FLUSH=OFF`；`tsdb_bench`、容量和公平导入驱动显式选择锁外 Flush，`tsdb_mixed_bench` 显式选择持锁 Flush。库和使用其头文件的目标继承一致的配置宏。测试锁外默认配置时另建目录并设置 `-DTSDB_DEFAULT_UNLOCKED_FLUSH=ON`。
 
 ```bash
-./build/tsdb_tests
-./build/tsdb_tests compaction
+# 三种参数共用同一实现；每次使用不存在的新数据库目录。
+./build/tsdb_bench 100000000 --series 10000 --batch-points 16000 --path /path/to/fresh-db
+# 将批次改为 32000 或 100000；混合服务测试仍固定约100点/请求。
+python3 benchmark/runner.py --source "$PWD" --output "$PWD/build/benchmark-quick" --profile quick
 ```
 
-`tsdb_tests` 参数支持测试名称子串或测试序号。崩溃恢复、故障注入和 benchmark smoke tests 由 CTest 一并运行。
+完整验收及各计时边界见 [benchmark 说明](benchmark/README.md)。容量增长限速不是最大写入能力；完整秒峰值不是单批瞬时峰值。纯计数查询和逐点 checksum 查询分开报告。512 MiB 为实测 RSS 门槛，不是 cgroup 限制，不包含 OS 页缓存。
 
-## 运行 Benchmark
+## 本轮保留与淘汰
 
-使用 runner 执行快速验证档：
+保留：缓冲解码、单序列／多序列分别选择归并堆、当前窗口聚合及大输出暂存、正确封段的锁外 Flush 导入配置、统计页数缓存、一次编码写 SST、不重叠范围顺序 Compaction，以及后台线程遵守 Open 调用者 CPU 集合。
 
-```bash
-python3 benchmark/runner.py \
-  --source "$PWD" \
-  --output "$PWD/build/benchmark-quick" \
-  --profile quick
-```
+Linux 三轮短测中，300 次 GetStats 耗时约降低 92%；组合显式 Compaction 耗时约降低 41%。这是专项耗时，不能当作整体吞吐同比提升。额外 SST 并行调度、跳过空任务等方向未达到稳定收益要求，保留原始记录后不采用。详细取舍见[短测记录](experiments/optimization-lab-20261208-short/README.md)与[采用决策](experiments/final-validation-20261208/ADOPTION-DECISION.json)。
 
-运行完整档（100M 点、持续混合负载约 60 分钟，整个流程会更久）：
+### 当前版本的三轮资格实验
 
-```bash
-python3 benchmark/runner.py \
-  --source "$PWD" \
-  --output "$PWD/build/benchmark-full" \
-  --profile full
-```
+以下为 CPU 0–3 的三轮轮换对照中位数，属于资格专项，不是完整长测成绩。共享主机四个逻辑 CPU，不是独占四个物理核心；性能数据库在 `/home` 的块设备文件系统上，物理 SSD 型号未独立确认。混合负载从一千万点起步，每轮 30 秒、4 写 16 读，并发过期；导入使用 16k，服务使用持锁 Flush。所有数据独立逐值核对。
 
-默认 `full` 不主动执行过期清理；包含并发清理的完整验收请按 [`benchmark/README.md`](benchmark/README.md) 使用 `scripts/course_acceptance.py`，该脚本支持 `--batch-points 16000/32000`，缺省 32000。
+| 指标 | balanced 对照 | 冻结版本 | 变化 |
+| --- | ---: | ---: | ---: |
+| 一亿点共享库 Open | 1.670 s | 1.578 s | -5.5% |
+| 一亿点单序列完整复核 | 6.016 s | 5.335 s | -11.3% |
+| 约百万点联合查询 | 0.1412 s | 0.1113 s | -21.2% |
+| 千万点均匀导入，含驱动 drain | 6.242 s | 4.535 s | -27.3% |
+| 千万点热点导入，含驱动 drain | 5.580 s | 3.959 s | -29.0% |
+| 均匀混合写入 | 38,918 点/s | 40,007 点/s | +2.8% |
+| 均匀混合扫描 | 36,031 次/s | 39,123 次/s | +8.6% |
+| 热点混合写入 | 44,113 点/s | 49,121 点/s | +11.4% |
+| 热点混合扫描 | 43,274 次/s | 43,283 次/s | 基本持平 |
+| 均匀写／读 p99 | 33.41 / 10.28 ms | 31.86 / 9.91 ms | 均改善 |
+| 热点写／读 p99 | 51.97 / 8.00 ms | 46.48 / 7.55 ms | 均改善 |
 
-每次运行请使用新的输出目录；runner 不覆盖已有结果。可用 `--cases` 选择场景、`--points` 和 `--seconds` 调整规模及时长。完整参数和诊断 benchmark 见 [`benchmark/README.md`](benchmark/README.md)。
+Open、单序列复核和联合查询共用已存在的一亿点库，属于热缓存专项；独立全值模型先验证该库，不能当作冷启动结果。千万点导入为不同的新库。三轮只用于筛选，不证明所有规模下都稳定获得相同收益。
 
-主要输出：
+千万点、100 个序列、1 ms 窗口的 COUNT 中位耗时由 balanced 的 2.161 s 变为 2.515 s，约慢 16.3%；整次五操作进程峰值 RSS 由 683.37 MiB 降至 41.24 MiB，约降 94.0%。这是磁盘暂存换内存的明确取舍，不能宣传成所有聚合都更快；RSS 是五操作进程的 OS 完整峰值，不是 COUNT 单独峰值。
 
-- `summary.json`：运行状态、配置与各场景结果
-- `metrics.csv`：吞吐、延迟分位数、内存、磁盘及 WAL 指标
-- 场景目录中的 `run.log`：单次运行原始输出
-- 混合场景的 `samples.csv`：运行期间资源采样
+数据与原始日志：[资格指标](experiments/final-validation-20261208/evidence/final-qualification/audited-qualification/metrics.csv)、[五种聚合](experiments/final-validation-20261208/evidence/final-qualification/audited-qualification/aggregate.csv)、[独立审计](experiments/final-validation-20261208/evidence/final-qualification/audited-qualification/audit.json)。
 
-只有正确性校验通过的场景结果才可用于性能比较；报告 benchmark 结果时请注明运行环境和 profile。
+## 历史完整结果与证据
+
+2026-12-06 原候选的 16k、32k 完整结论保留为历史对照，不能转记给当前源码。之后九组历史优化长测及十八组非空 WAL 补测均已复核：[历史指标](experiments/final-validation-20261208/evidence/historical-full/full-capacity-metrics.csv)、[组合审计](experiments/final-validation-20261208/evidence/historical-full/verified-full-sweep.json)。其中原严格审计的空 WAL 覆盖失败未改写，另以匹配非空 WAL 提供覆盖；增长时长超限和写 RSS 超限仍是失败。
+
+压缩源码与原始证据、失败记录、每轮配对结果及独立审计均保留。不存在“每项都最快”的保证；对方组硬件、CPU 限制和缓存状态未核实，不能据截图宣称同条件胜负。

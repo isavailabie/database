@@ -4,7 +4,7 @@ set -u
 binary_dir=$1
 output_dir=$2
 batch_points=${3:-32000}
-if [ "$batch_points" != 16000 ] && [ "$batch_points" != 32000 ]; then exit 2; fi
+if [ "$batch_points" != 16000 ] && [ "$batch_points" != 32000 ] && [ "$batch_points" != 100000 ]; then exit 2; fi
 if [ -e "$output_dir" ]; then echo 'Output must not exist' >&2; exit 2; fi
 mkdir -p "$output_dir"
 export LC_ALL=C

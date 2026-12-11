@@ -57,7 +57,7 @@ int Run(int argc, char** argv) {
     const auto started = bench::Clock::now();
     tsdb::Status status;
     auto engine = tsdb::Engine::Open(
-        path, tsdb::Options{.shard_count = 4, .memtable_max_points = 100000,
+        path, tsdb::Options{.shard_count = 4, .memtable_max_points = 200000,
                            .wal_dir = wal_dir, .sharded_wal = sharded_wal}, &status);
     if (!status.ok || !engine) throw std::runtime_error("open: " + status.message);
     const double open_seconds = bench::Seconds(bench::Clock::now() - started);
