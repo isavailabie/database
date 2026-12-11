@@ -1,0 +1,1399 @@
+{
+  "status": "pass",
+  "platform": "Linux-7.0.14-linuxkit-aarch64-with-glibc2.35",
+  "cpu": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "params": {
+    "baseline": "/lab/baseline",
+    "candidate": "/lab/candidate",
+    "baseline_gate": "/src/benchmark/official/results/standard-fa40f14.json",
+    "candidate_gate": "/src/benchmark/official/results/read-candidate-fa40f14.json",
+    "output": "/evidence/linux-read-ab",
+    "scratch": "/lab/dbs",
+    "rounds": 3,
+    "points": 1000003,
+    "batches": [
+      16000,
+      32000,
+      100000
+    ],
+    "samples": 3,
+    "mixed_seconds": 8
+  },
+  "gates": [
+    {
+      "path": "/src/benchmark/official/results/standard-fa40f14.json",
+      "sha256": "b3c9ea2fc1f53f870784417b4a9dfaea6197e60f3835cf054a465b0437093d79",
+      "summary": {
+        "overall_passed": true,
+        "total_cases": 21,
+        "passed_cases": 21,
+        "failed_cases": 0,
+        "elapsed_sec": 45.036,
+        "sandbox_mode": "proc_monitor",
+        "memory_limit_mib": 512,
+        "cpu_limit_cores": 4,
+        "profile": "standard",
+        "seed": 20261210
+      }
+    },
+    {
+      "path": "/src/benchmark/official/results/read-candidate-fa40f14.json",
+      "sha256": "092c757fa1f6b300b3b4099a460a9ec41caf9e7064c2da60768b86cd1d92cf99",
+      "summary": {
+        "overall_passed": true,
+        "total_cases": 21,
+        "passed_cases": 21,
+        "failed_cases": 0,
+        "elapsed_sec": 18.131,
+        "sandbox_mode": "proc_monitor",
+        "memory_limit_mib": 512,
+        "cpu_limit_cores": 4,
+        "profile": "standard",
+        "seed": 20261210
+      }
+    }
+  ],
+  "hashes": {
+    "baseline": {
+      "tsdb_bulk_bench": "ac8d469395393488946bbb98bed3494dfb1b28411faacb8ddeed0c036c4e5de9",
+      "tsdb_read_shapes": "21a9bbd5ab8bcfa4002c71d77552733307bf48b447dbf92fcc0a8a34fa568c76",
+      "tsdb_aggregate_bench": "56b566a2283616994d605c5d688e64129a623cdbb615bcf46b131c0648df5db9",
+      "tsdb_mixed_bench": "c9050ee4e0efb5e57bdfe16db0ff26febddc0d17a0653b555f6db551e5b99f4e",
+      "tsdb_bench": "3a39cc11a458ea5cbad2ab494fb3722b933b7894271dba4e2ccb0a7e8d6a116e"
+    },
+    "candidate": {
+      "tsdb_bulk_bench": "3cc767d1ff2269ea6733dd7cac9c10d628ae8d16041b0c663e121e32e0b537d5",
+      "tsdb_read_shapes": "d892114c4f7c8cf5d5e382ed41e934e908422f80e3d07102c66cf65d7dca51a9",
+      "tsdb_aggregate_bench": "a7e7c65229c311ff3e2a3d0e1e5ce7a35398019b97e0cb9625341995f86f17ab",
+      "tsdb_mixed_bench": "d05328c738b121de050ee747b4e1e5d67353e766f4e8cf2f33feb28588579cdc",
+      "tsdb_bench": "bd195ace71167ef3fa5a766551ec995b969441aaef41d58577357aead51b6e86"
+    }
+  },
+  "runs": [
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "write",
+        "/lab/dbs/tmp7rmnd1wh/db",
+        "1000003",
+        "16000"
+      ],
+      "case": "write",
+      "round": 1,
+      "batch": 16000,
+      "exit": 0,
+      "output": "CHECKPOINT points=1000003 loop_seconds=0.095974040999999996\nRESULT points=1000003 bulk_unlocked_flush=1 batch_points=16000 loop_seconds=0.095974040999999996 drain_seconds=1.233891168 total_seconds_including_drain=1.3298838749999999 points_per_second=751947.60895946657 highest_complete_second_points=0 peak_single_batch_points_per_second=15927656.583796397 write_p50_us=1246.8329999999999 write_p95_us=3027.4579999999996 write_p99_us=3706.75 write_max_us=3706.75 write_samples=63 rss_bytes=31883264 preclose_wal_syncs=63 preclose_visible_commits=63 preclose_wal_bytes_written=11349564 preclose_flush_count=5 preclose_compaction_count=0 preclose_wal_sync_ns=21464004 preclose_flush_ns=45273332 preclose_compaction_ns=0 drain_scope=Flush_settle_observation_Close sample_file_output_after_timing=1\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "verify",
+        "/lab/dbs/tmp7rmnd1wh/db",
+        "1000003",
+        "16000"
+      ],
+      "case": "verify",
+      "round": 1,
+      "batch": 16000,
+      "exit": 0,
+      "output": "RESULT verified_points=1000003 open_seconds=0.018831125000000001 verification_seconds=0.092040999999999998\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/baseline/tsdb_read_shapes",
+        "/lab/dbs/tmp7rmnd1wh/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 1,
+      "batch": 16000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.625 total_us=2.333 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.292 total_us=1.917 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.208 total_us=1.708 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.125 total_us=1.542 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.125 total_us=1.584 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.083 total_us=1.5 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=3.916 total_us=7.708 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=3.792 total_us=7.667 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=3.75 total_us=7.583 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.708 total_us=5.25 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.708 total_us=5.25 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.708 total_us=5.25 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=52.916 total_us=66.333 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=47.458 total_us=59.708 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=46.125 total_us=57.333 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=46.125 total_us=49.959 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=45 total_us=48.792 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=44.208 total_us=47.958 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=440.208 total_us=941.958 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=396.875 total_us=864.333 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=392 total_us=837.958 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=393.417 total_us=477.125 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=395.5 total_us=479.292 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=389.458 total_us=473.333 live_sst=20 rss_bytes=16343040\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=12947.583 total_us=17072.917 live_sst=20 rss_bytes=59924480\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=12782.5 total_us=17117.833 live_sst=20 rss_bytes=59924480\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=13079.708 total_us=17235.917 live_sst=20 rss_bytes=59924480\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=12463.709 total_us=14658.667 live_sst=20 rss_bytes=59985920\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=12431.75 total_us=14506.875 live_sst=20 rss_bytes=59985920\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=12032.125 total_us=14151.75 live_sst=20 rss_bytes=59985920\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=56149.5 total_us=146555.25 live_sst=20 rss_bytes=246767616\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=49355.333 total_us=138903.5 live_sst=20 rss_bytes=246767616\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=49550.584 total_us=138426.5 live_sst=20 rss_bytes=246767616\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=50203.75 total_us=63097.167 live_sst=20 rss_bytes=246767616\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=50189.875 total_us=62743.333 live_sst=20 rss_bytes=246767616\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=49907.042 total_us=61818 live_sst=20 rss_bytes=246767616\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/candidate/tsdb_read_shapes",
+        "/lab/dbs/tmp7rmnd1wh/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 1,
+      "batch": 16000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.667 total_us=2.417 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.375 total_us=2.042 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.209 total_us=1.792 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.125 total_us=1.625 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.125 total_us=1.708 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.167 total_us=1.667 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=3.875 total_us=7.584 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=3.834 total_us=7.834 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=3.708 total_us=7.5 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.709 total_us=5.292 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.709 total_us=5.334 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.709 total_us=5.334 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=44.792 total_us=58.292 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=41.208 total_us=52.5 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=41.417 total_us=52.375 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=39.167 total_us=43.25 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=38.375 total_us=42.375 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=38.042 total_us=42 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=427.708 total_us=931.708 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=417.208 total_us=889.292 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=426.958 total_us=879 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=410.208 total_us=495 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=415.416 total_us=500.75 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=409 total_us=494.084 live_sst=20 rss_bytes=16343040\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=9362.125 total_us=13596.375 live_sst=20 rss_bytes=59387904\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=11676.292 total_us=15853.625 live_sst=20 rss_bytes=59437056\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=11125.083 total_us=15179.791 live_sst=20 rss_bytes=59437056\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=11053.584 total_us=13134.417 live_sst=20 rss_bytes=59437056\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=10610.75 total_us=12715.625 live_sst=20 rss_bytes=59437056\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=10540.791 total_us=12641.125 live_sst=20 rss_bytes=59437056\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=54883.417 total_us=145228.667 live_sst=20 rss_bytes=245329920\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=49183.541 total_us=138320.666 live_sst=20 rss_bytes=245329920\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=49423.5 total_us=138028.458 live_sst=20 rss_bytes=245329920\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=49250.416 total_us=61206.208 live_sst=20 rss_bytes=245329920\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=49142.916 total_us=61097.875 live_sst=20 rss_bytes=245329920\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=48927.458 total_us=61263.416 live_sst=20 rss_bytes=245329920\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "write",
+        "/lab/dbs/tmpihie4muh/db",
+        "1000003",
+        "32000"
+      ],
+      "case": "write",
+      "round": 1,
+      "batch": 32000,
+      "exit": 0,
+      "output": "CHECKPOINT points=1000003 loop_seconds=0.083080833000000007\nRESULT points=1000003 bulk_unlocked_flush=1 batch_points=32000 loop_seconds=0.083080833000000007 drain_seconds=1.2346203339999999 total_seconds_including_drain=1.3177190839999999 points_per_second=758889.36583087395 highest_complete_second_points=0 peak_single_batch_points_per_second=21020368.079782806 write_p50_us=2054.8340000000003 write_p95_us=5250.4589999999998 write_p99_us=6623.875 write_max_us=6623.875 write_samples=32 rss_bytes=36151296 preclose_wal_syncs=32 preclose_visible_commits=32 preclose_wal_bytes_written=11348417 preclose_flush_count=5 preclose_compaction_count=0 preclose_wal_sync_ns=13722124 preclose_flush_ns=48154917 preclose_compaction_ns=0 drain_scope=Flush_settle_observation_Close sample_file_output_after_timing=1\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "verify",
+        "/lab/dbs/tmpihie4muh/db",
+        "1000003",
+        "32000"
+      ],
+      "case": "verify",
+      "round": 1,
+      "batch": 32000,
+      "exit": 0,
+      "output": "RESULT verified_points=1000003 open_seconds=0.018116625000000001 verification_seconds=0.089207125999999998\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/baseline/tsdb_read_shapes",
+        "/lab/dbs/tmpihie4muh/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 1,
+      "batch": 32000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.5 total_us=2.208 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.292 total_us=1.917 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.042 total_us=1.583 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.042 total_us=1.5 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1 total_us=1.459 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.042 total_us=1.5 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=4.041 total_us=8.125 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=3.917 total_us=7.75 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=3.833 total_us=7.708 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.792 total_us=5.375 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.75 total_us=5.375 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.792 total_us=5.417 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=49.834 total_us=63.334 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=44.667 total_us=56.25 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=41.792 total_us=52.959 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=40.459 total_us=44.584 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=39.708 total_us=43.583 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=40.625 total_us=44.542 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=430.625 total_us=928.959 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=399.5 total_us=864.709 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=409.417 total_us=855.417 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=382.666 total_us=464.708 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=385.375 total_us=467.292 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=383.042 total_us=464.667 live_sst=20 rss_bytes=16343040\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=10605.083 total_us=14697 live_sst=20 rss_bytes=59719680\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=12084.166 total_us=16062.541 live_sst=20 rss_bytes=59719680\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=11650.834 total_us=15604.917 live_sst=20 rss_bytes=59719680\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=11741.584 total_us=13956.084 live_sst=20 rss_bytes=59719680\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=11993.167 total_us=14105.542 live_sst=20 rss_bytes=59719680\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=11161.208 total_us=13253.042 live_sst=20 rss_bytes=59719680\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=55146.709 total_us=144187.125 live_sst=20 rss_bytes=246595584\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=49987.875 total_us=139707.583 live_sst=20 rss_bytes=246595584\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=49929.292 total_us=140002.834 live_sst=20 rss_bytes=246595584\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=49766.708 total_us=61659 live_sst=20 rss_bytes=246595584\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=49597.542 total_us=61899.625 live_sst=20 rss_bytes=246595584\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=49463.333 total_us=61252.458 live_sst=20 rss_bytes=246595584\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/candidate/tsdb_read_shapes",
+        "/lab/dbs/tmpihie4muh/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 1,
+      "batch": 32000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.541 total_us=2.25 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.375 total_us=2.083 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.25 total_us=1.791 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.083 total_us=1.541 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.083 total_us=1.541 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.084 total_us=1.542 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=3.958 total_us=7.958 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=3.875 total_us=7.709 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=3.834 total_us=7.75 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.791 total_us=5.5 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.75 total_us=5.416 live_sst=20 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.792 total_us=5.458 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=41.459 total_us=54.792 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=37.125 total_us=48.542 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=35.25 total_us=46.167 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=33.834 total_us=37.834 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=33.792 total_us=37.792 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=32.958 total_us=36.917 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=423 total_us=924.208 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=421.792 total_us=890.5 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=412.583 total_us=863.333 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=406.25 total_us=493.917 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=406.042 total_us=493.667 live_sst=20 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=398.833 total_us=483.166 live_sst=20 rss_bytes=16343040\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=8635.75 total_us=12585.833 live_sst=20 rss_bytes=58744832\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=10209.375 total_us=14097.208 live_sst=20 rss_bytes=58744832\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=10622.416 total_us=14727.083 live_sst=20 rss_bytes=58744832\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=10300.625 total_us=12484.458 live_sst=20 rss_bytes=58744832\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=10271.708 total_us=12371.208 live_sst=20 rss_bytes=58744832\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=10141.625 total_us=12192.417 live_sst=20 rss_bytes=58744832\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=55372.958 total_us=144521.416 live_sst=20 rss_bytes=246185984\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=49557.959 total_us=139059.167 live_sst=20 rss_bytes=246185984\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=49419.292 total_us=139762.084 live_sst=20 rss_bytes=246185984\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=51203.208 total_us=64842.375 live_sst=20 rss_bytes=246185984\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=51961.75 total_us=66045.916 live_sst=20 rss_bytes=246185984\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=51220.208 total_us=63426.417 live_sst=20 rss_bytes=246185984\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "write",
+        "/lab/dbs/tmp608drxpp/db",
+        "1000003",
+        "100000"
+      ],
+      "case": "write",
+      "round": 1,
+      "batch": 100000,
+      "exit": 0,
+      "output": "CHECKPOINT points=1000003 loop_seconds=0.063699124999999995\nRESULT points=1000003 bulk_unlocked_flush=1 batch_points=100000 loop_seconds=0.063699124999999995 drain_seconds=1.2419689169999999 total_seconds_including_drain=1.3056879589999999 points_per_second=765882.07244086266 highest_complete_second_points=0 peak_single_batch_points_per_second=24959964.217395302 write_p50_us=5919.2919999999995 write_p95_us=9969.625 write_p99_us=9969.625 write_max_us=9969.625 write_samples=11 rss_bytes=48304128 preclose_wal_syncs=11 preclose_visible_commits=11 preclose_wal_bytes_written=11347640 preclose_flush_count=5 preclose_compaction_count=0 preclose_wal_sync_ns=8153710 preclose_flush_ns=59484082 preclose_compaction_ns=0 drain_scope=Flush_settle_observation_Close sample_file_output_after_timing=1\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "verify",
+        "/lab/dbs/tmp608drxpp/db",
+        "1000003",
+        "100000"
+      ],
+      "case": "verify",
+      "round": 1,
+      "batch": 100000,
+      "exit": 0,
+      "output": "RESULT verified_points=1000003 open_seconds=0.018388709 verification_seconds=0.085367542000000005\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/baseline/tsdb_read_shapes",
+        "/lab/dbs/tmp608drxpp/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 1,
+      "batch": 100000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.584 total_us=2.25 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.334 total_us=1.959 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.25 total_us=1.833 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.167 total_us=1.625 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.166 total_us=1.625 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.167 total_us=1.625 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=3.333 total_us=7.041 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=3.208 total_us=7.083 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=3.209 total_us=6.959 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.125 total_us=4.459 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.166 total_us=4.541 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.166 total_us=4.5 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=104.75 total_us=128 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=99.167 total_us=111.125 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=57.75 total_us=78.792 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=88.291 total_us=92.125 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=54.75 total_us=68 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=88.459 total_us=101.459 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=205.917 total_us=692.584 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=320 total_us=752.625 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=306.333 total_us=719.375 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=300.75 total_us=363.291 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=295.208 total_us=356.083 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=297.458 total_us=360.875 live_sst=19 rss_bytes=16343040\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=12570.125 total_us=16745.125 live_sst=19 rss_bytes=60567552\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=13753.333 total_us=18068.792 live_sst=19 rss_bytes=60567552\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=14422.709 total_us=18659.584 live_sst=19 rss_bytes=60567552\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=14079.292 total_us=16287.625 live_sst=19 rss_bytes=60567552\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=14041.167 total_us=16397.209 live_sst=19 rss_bytes=60567552\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=13713.708 total_us=15907.958 live_sst=19 rss_bytes=60567552\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=44639.584 total_us=127893.75 live_sst=19 rss_bytes=199811072\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=40494.208 total_us=124418.875 live_sst=19 rss_bytes=199811072\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=41149.125 total_us=124667.083 live_sst=19 rss_bytes=201428992\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=40304.625 total_us=49712.584 live_sst=19 rss_bytes=201428992\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=40569.333 total_us=50151.333 live_sst=19 rss_bytes=201428992\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=40243.459 total_us=53984.375 live_sst=19 rss_bytes=201428992\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/candidate/tsdb_read_shapes",
+        "/lab/dbs/tmp608drxpp/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 1,
+      "batch": 100000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.542 total_us=2.25 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.375 total_us=1.959 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.167 total_us=1.667 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1 total_us=1.458 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.125 total_us=1.541 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.125 total_us=1.542 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=2.875 total_us=6.334 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=2.875 total_us=6.125 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=2.792 total_us=5.959 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=2.75 total_us=3.917 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=2.834 total_us=4 live_sst=19 rss_bytes=16343040\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=2.834 total_us=4 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=95.541 total_us=121.75 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=108 total_us=136.75 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=97.875 total_us=121.916 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=93.458 total_us=110.125 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=101.25 total_us=118.083 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=95.958 total_us=114.875 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=336.958 total_us=771.708 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=293.583 total_us=871.208 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=335.333 total_us=749.458 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=279.583 total_us=335.166 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=271 total_us=327.167 live_sst=19 rss_bytes=16343040\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=270.208 total_us=327.625 live_sst=19 rss_bytes=16343040\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=10598.167 total_us=14696.042 live_sst=19 rss_bytes=60362752\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=11880.125 total_us=15891.625 live_sst=19 rss_bytes=60362752\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=11724 total_us=15617.458 live_sst=19 rss_bytes=60362752\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=11639.041 total_us=13738.125 live_sst=19 rss_bytes=60362752\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=11412.875 total_us=13530.416 live_sst=19 rss_bytes=60362752\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=11255.25 total_us=13351.167 live_sst=19 rss_bytes=60362752\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=43977.375 total_us=128520.75 live_sst=19 rss_bytes=201687040\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=39995.667 total_us=125374.084 live_sst=19 rss_bytes=201687040\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=41872.375 total_us=133646.875 live_sst=19 rss_bytes=201687040\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=40345.791 total_us=49721.208 live_sst=19 rss_bytes=201687040\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=40513.667 total_us=50122.125 live_sst=19 rss_bytes=201687040\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=40603.75 total_us=50126 live_sst=19 rss_bytes=201687040\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_aggregate_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_aggregate_bench",
+        "4000",
+        "100",
+        "1",
+        "3"
+      ],
+      "case": "aggregate",
+      "round": 1,
+      "window": 1,
+      "exit": 0,
+      "output": "operation=count points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.037748 min_seconds=0.0374676 max_seconds=0.0387779 results_per_second=1.05966e+07 rss_bytes=16343040 disk_bytes=6169582\noperation=sum points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.038774 min_seconds=0.0386748 max_seconds=0.0388205 results_per_second=1.03162e+07 rss_bytes=16343040 disk_bytes=6169582\noperation=min points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0376566 min_seconds=0.0376356 max_seconds=0.0378408 results_per_second=1.06223e+07 rss_bytes=16343040 disk_bytes=6169582\noperation=max points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0380112 min_seconds=0.0378592 max_seconds=0.0380782 results_per_second=1.05232e+07 rss_bytes=16343040 disk_bytes=6169582\noperation=avg points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0384218 min_seconds=0.0383147 max_seconds=0.038487 results_per_second=1.04107e+07 rss_bytes=16343040 disk_bytes=6169582\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_aggregate_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_aggregate_bench",
+        "4000",
+        "100",
+        "100",
+        "3"
+      ],
+      "case": "aggregate",
+      "round": 1,
+      "window": 100,
+      "exit": 0,
+      "output": "operation=count points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0229473 min_seconds=0.022394 max_seconds=0.023737 results_per_second=174312 rss_bytes=16343040 disk_bytes=6169581\noperation=sum points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0222535 min_seconds=0.0221834 max_seconds=0.0223456 results_per_second=179747 rss_bytes=16343040 disk_bytes=6169581\noperation=min points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0222328 min_seconds=0.0221395 max_seconds=0.0224354 results_per_second=179914 rss_bytes=16343040 disk_bytes=6169581\noperation=max points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0237215 min_seconds=0.0224269 max_seconds=0.0237437 results_per_second=168624 rss_bytes=16343040 disk_bytes=6169581\noperation=avg points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0221848 min_seconds=0.0221422 max_seconds=0.0222864 results_per_second=180303 rss_bytes=16343040 disk_bytes=6169581\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmpecdnk7co/db"
+      ],
+      "case": "seed",
+      "round": 1,
+      "hot": false,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=0 batch_points=16000 unlocked_flush=1 seconds=1.3505 throughput=740468 write_seconds=0.113213 write_throughput=8.8329e+06 drain_seconds=1.23729 drain_compact_seconds=0 rss_bytes=31506432 disk_bytes=12361085 sstables=20 series_index_entries=50000 page_index_entries=50000 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12360439 recovery_seconds=0.110402 flush_count=6 flush_ms=52.8734 flush_lock_ms=12.4017 flush_write_ms=35.2465 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=19.2651 wal_bytes_written=11362367 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1309.04 write_p95_us=3312.04 write_p99_us=6480.5\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_mixed_bench",
+        "8",
+        "--path",
+        "/lab/dbs/tmpecdnk7co/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003"
+      ],
+      "case": "mixed",
+      "round": 1,
+      "hot": false,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=8.00161 unlocked_flush=0 writers=4 readers=16 series_per_writer=100 written=4071100 write_throughput=508785 scans=563856 scan_throughput=70467.8 scan_errors=0 scan_p50_us=16.5 scan_p95_us=890.375 scan_p99_us=1806.75 scan_max_us=34970.4 rss_bytes=49913856 disk_bytes=76684887 flush_count=41 compaction_count=5 obsolete_sstables=0 wal_bytes=855680 visible_version=40774 commits=40711 wal_syncs=12520 syncs_per_second=1564.68 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=606.417 write_p95_us=1541.67 write_p99_us=4577.29 initial_points=1000003 write_start_timestamp=137 scanned_points=174258847 historical_read_points=56384487 current_rss_bytes=29364224 peak_rss_bytes=49913856\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmpwmp1hfme/db",
+        "--hot-series",
+        "8",
+        "--hot-fraction",
+        "0.5"
+      ],
+      "case": "seed",
+      "round": 1,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=8 batch_points=16000 unlocked_flush=1 seconds=1.34277 throughput=744734 write_seconds=0.103977 write_throughput=9.61756e+06 drain_seconds=1.23879 drain_compact_seconds=0 rss_bytes=34402304 disk_bytes=12435024 sstables=12 series_index_entries=30023 page_index_entries=33914 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12434576 recovery_seconds=0.0861575 flush_count=4 flush_ms=40.7451 flush_lock_ms=8.74542 flush_write_ms=28.5723 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=20.0172 wal_bytes_written=11436664 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1226.83 write_p95_us=2498.17 write_p99_us=7863.58\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_mixed_bench",
+        "8",
+        "--path",
+        "/lab/dbs/tmpwmp1hfme/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003",
+        "--hot"
+      ],
+      "case": "mixed",
+      "round": 1,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=8.01492 unlocked_flush=0 writers=4 readers=16 series_per_writer=2 written=4364000 write_throughput=544484 scans=687436 scan_throughput=85769.5 scan_errors=0 scan_p50_us=11.375 scan_p95_us=750.875 scan_p99_us=1651.79 scan_max_us=46792.7 rss_bytes=65687552 disk_bytes=77424380 flush_count=44 compaction_count=5 obsolete_sstables=0 wal_bytes=746046 visible_version=43703 commits=43640 wal_syncs=12970 syncs_per_second=1618.23 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=524.917 write_p95_us=1503.58 write_p99_us=5061.79 initial_points=1000003 write_start_timestamp=62687 scanned_points=231177605 historical_read_points=66970105 current_rss_bytes=52809728 peak_rss_bytes=65687552\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_aggregate_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_aggregate_bench",
+        "4000",
+        "100",
+        "1",
+        "3"
+      ],
+      "case": "aggregate",
+      "round": 1,
+      "window": 1,
+      "exit": 0,
+      "output": "operation=count points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0379309 min_seconds=0.0370632 max_seconds=0.0382153 results_per_second=1.05455e+07 rss_bytes=16474112 disk_bytes=6169581\noperation=sum points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0403317 min_seconds=0.0397946 max_seconds=0.040615 results_per_second=9.91777e+06 rss_bytes=16474112 disk_bytes=6169581\noperation=min points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0374618 min_seconds=0.0370168 max_seconds=0.0383512 results_per_second=1.06776e+07 rss_bytes=16474112 disk_bytes=6169581\noperation=max points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0372174 min_seconds=0.0371255 max_seconds=0.0374158 results_per_second=1.07477e+07 rss_bytes=16474112 disk_bytes=6169581\noperation=avg points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0374961 min_seconds=0.0374905 max_seconds=0.037507 results_per_second=1.06678e+07 rss_bytes=16474112 disk_bytes=6169581\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_aggregate_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_aggregate_bench",
+        "4000",
+        "100",
+        "100",
+        "3"
+      ],
+      "case": "aggregate",
+      "round": 1,
+      "window": 100,
+      "exit": 0,
+      "output": "operation=count points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0100027 min_seconds=0.00976071 max_seconds=0.0104287 results_per_second=399892 rss_bytes=16474112 disk_bytes=6169580\noperation=sum points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0098085 min_seconds=0.00974546 max_seconds=0.00987725 results_per_second=407810 rss_bytes=16474112 disk_bytes=6169580\noperation=min points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.00963263 min_seconds=0.00957462 max_seconds=0.00983625 results_per_second=415255 rss_bytes=16474112 disk_bytes=6169580\noperation=max points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.010315 min_seconds=0.00980337 max_seconds=0.010343 results_per_second=387785 rss_bytes=16474112 disk_bytes=6169580\noperation=avg points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.00990754 min_seconds=0.00972992 max_seconds=0.0101047 results_per_second=403733 rss_bytes=16474112 disk_bytes=6169580\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmp8r5i7wao/db"
+      ],
+      "case": "seed",
+      "round": 1,
+      "hot": false,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=0 batch_points=16000 unlocked_flush=1 seconds=1.36617 throughput=731976 write_seconds=0.128491 write_throughput=7.78268e+06 drain_seconds=1.23768 drain_compact_seconds=0 rss_bytes=30674944 disk_bytes=12361087 sstables=20 series_index_entries=50000 page_index_entries=50000 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12360439 recovery_seconds=0.110464 flush_count=6 flush_ms=62.8294 flush_lock_ms=13.8614 flush_write_ms=42.5917 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=28.3417 wal_bytes_written=11362367 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1486.96 write_p95_us=5584.5 write_p99_us=6750.96\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_mixed_bench",
+        "8",
+        "--path",
+        "/lab/dbs/tmp8r5i7wao/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003"
+      ],
+      "case": "mixed",
+      "round": 1,
+      "hot": false,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=8.00141 unlocked_flush=0 writers=4 readers=16 series_per_writer=100 written=3988200 write_throughput=498437 scans=557100 scan_throughput=69625.2 scan_errors=0 scan_p50_us=15.792 scan_p95_us=906.75 scan_p99_us=2165.88 scan_max_us=18891 rss_bytes=53661696 disk_bytes=75589604 flush_count=40 compaction_count=5 obsolete_sstables=0 wal_bytes=1086981 visible_version=39945 commits=39882 wal_syncs=12292 syncs_per_second=1536.23 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=594.792 write_p95_us=1765.29 write_p99_us=4629.54 initial_points=1000003 write_start_timestamp=137 scanned_points=171459755 historical_read_points=55707824 current_rss_bytes=28237824 peak_rss_bytes=53661696\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmpiruzvy5k/db",
+        "--hot-series",
+        "8",
+        "--hot-fraction",
+        "0.5"
+      ],
+      "case": "seed",
+      "round": 1,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=8 batch_points=16000 unlocked_flush=1 seconds=1.36239 throughput=734006 write_seconds=0.109923 write_throughput=9.09735e+06 drain_seconds=1.25247 drain_compact_seconds=0 rss_bytes=34103296 disk_bytes=12435023 sstables=12 series_index_entries=30023 page_index_entries=33914 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12434576 recovery_seconds=0.0887572 flush_count=4 flush_ms=46.9635 flush_lock_ms=9.95287 flush_write_ms=33.2739 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=24.8576 wal_bytes_written=11436664 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1228.83 write_p95_us=3466.04 write_p99_us=7861.71\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_mixed_bench",
+        "8",
+        "--path",
+        "/lab/dbs/tmpiruzvy5k/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003",
+        "--hot"
+      ],
+      "case": "mixed",
+      "round": 1,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=8.00085 unlocked_flush=0 writers=4 readers=16 series_per_writer=2 written=4351300 write_throughput=543855 scans=655586 scan_throughput=81939.6 scan_errors=0 scan_p50_us=12.583 scan_p95_us=761.459 scan_p99_us=1640.5 scan_max_us=59881.4 rss_bytes=72482816 disk_bytes=77017957 flush_count=44 compaction_count=5 obsolete_sstables=0 wal_bytes=542822 visible_version=43576 commits=43513 wal_syncs=12880 syncs_per_second=1609.83 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=523.208 write_p95_us=1486.12 write_p99_us=5178.75 initial_points=1000003 write_start_timestamp=62687 scanned_points=219831688 historical_read_points=64002238 current_rss_bytes=33103872 peak_rss_bytes=72482816\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "write",
+        "/lab/dbs/tmp6q599uav/db",
+        "1000003",
+        "32000"
+      ],
+      "case": "write",
+      "round": 2,
+      "batch": 32000,
+      "exit": 0,
+      "output": "CHECKPOINT points=1000003 loop_seconds=0.08398775\nRESULT points=1000003 bulk_unlocked_flush=1 batch_points=32000 loop_seconds=0.08398775 drain_seconds=1.2623056260000001 total_seconds_including_drain=1.3463095839999999 points_per_second=742773.43924783356 highest_complete_second_points=0 peak_single_batch_points_per_second=20930422.696427111 write_p50_us=2291.625 write_p95_us=4296 write_p99_us=5566.3339999999998 write_max_us=5566.3339999999998 write_samples=32 rss_bytes=36024320 preclose_wal_syncs=32 preclose_visible_commits=32 preclose_wal_bytes_written=11348417 preclose_flush_count=5 preclose_compaction_count=0 preclose_wal_sync_ns=17540668 preclose_flush_ns=52688667 preclose_compaction_ns=0 drain_scope=Flush_settle_observation_Close sample_file_output_after_timing=1\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "verify",
+        "/lab/dbs/tmp6q599uav/db",
+        "1000003",
+        "32000"
+      ],
+      "case": "verify",
+      "round": 2,
+      "batch": 32000,
+      "exit": 0,
+      "output": "RESULT verified_points=1000003 open_seconds=0.018652374999999999 verification_seconds=0.088392374999999995\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/candidate/tsdb_read_shapes",
+        "/lab/dbs/tmp6q599uav/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 2,
+      "batch": 32000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.584 total_us=2.292 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.334 total_us=1.959 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.167 total_us=1.75 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.042 total_us=1.542 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.125 total_us=1.625 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.084 total_us=1.542 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=3.875 total_us=8.917 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=3.958 total_us=7.792 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=3.833 total_us=7.625 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.708 total_us=5.292 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.792 total_us=5.417 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.792 total_us=5.375 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=41.625 total_us=55.375 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=38.584 total_us=50.334 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=38.333 total_us=49.542 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=35.25 total_us=39.292 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=34.667 total_us=38.792 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=34.958 total_us=39.042 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=430.958 total_us=933.75 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=425.125 total_us=896.458 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=414.25 total_us=867.041 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=423.958 total_us=512.25 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=413.167 total_us=500.583 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=408.166 total_us=496.291 live_sst=20 rss_bytes=16605184\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=9173.292 total_us=14763.459 live_sst=20 rss_bytes=59564032\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=11632.375 total_us=15715.625 live_sst=20 rss_bytes=59564032\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=10493.292 total_us=14589.583 live_sst=20 rss_bytes=59564032\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=10415.125 total_us=12572.083 live_sst=20 rss_bytes=59564032\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=10268.875 total_us=12460.833 live_sst=20 rss_bytes=59564032\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=10364.708 total_us=12514.166 live_sst=20 rss_bytes=59564032\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=57228.917 total_us=151606.209 live_sst=20 rss_bytes=247230464\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=51018.125 total_us=144566.125 live_sst=20 rss_bytes=247230464\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=50843.5 total_us=149078.5 live_sst=20 rss_bytes=247230464\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=52019.834 total_us=65098.292 live_sst=20 rss_bytes=247230464\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=50899.417 total_us=64068.209 live_sst=20 rss_bytes=247230464\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=51699.25 total_us=64946.375 live_sst=20 rss_bytes=247230464\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/baseline/tsdb_read_shapes",
+        "/lab/dbs/tmp6q599uav/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 2,
+      "batch": 32000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.542 total_us=2.292 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.291 total_us=1.916 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.166 total_us=1.708 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.083 total_us=1.583 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.125 total_us=1.542 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.084 total_us=1.542 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=4.083 total_us=8.083 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=3.917 total_us=7.709 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=3.834 total_us=7.667 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.792 total_us=5.459 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.916 total_us=5.5 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.833 total_us=5.5 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=50.375 total_us=63.667 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=44.292 total_us=55.792 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=41.708 total_us=52.5 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=40.5 total_us=44.291 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=40.417 total_us=44.167 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=40.042 total_us=43.792 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=450.083 total_us=950.291 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=400.75 total_us=869.458 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=396.167 total_us=853.958 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=407.584 total_us=491.417 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=400.666 total_us=484.583 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=402.958 total_us=486.958 live_sst=20 rss_bytes=16605184\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=12535.292 total_us=16611.251 live_sst=20 rss_bytes=59142144\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=12355.75 total_us=16412.333 live_sst=20 rss_bytes=59142144\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=12394.166 total_us=16645.25 live_sst=20 rss_bytes=59142144\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=12342.916 total_us=14619.125 live_sst=20 rss_bytes=59170816\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=12215.417 total_us=14378.583 live_sst=20 rss_bytes=59170816\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=12051.5 total_us=14274.375 live_sst=20 rss_bytes=59170816\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=57852.541 total_us=150141.833 live_sst=20 rss_bytes=247443456\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=50835.375 total_us=144304.333 live_sst=20 rss_bytes=247443456\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=51079.125 total_us=143237.042 live_sst=20 rss_bytes=247443456\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=51717.541 total_us=63965.625 live_sst=20 rss_bytes=247443456\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=51565.959 total_us=64169.042 live_sst=20 rss_bytes=247443456\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=51531.208 total_us=64027.541 live_sst=20 rss_bytes=247443456\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "write",
+        "/lab/dbs/tmpf9oz29gp/db",
+        "1000003",
+        "100000"
+      ],
+      "case": "write",
+      "round": 2,
+      "batch": 100000,
+      "exit": 0,
+      "output": "CHECKPOINT points=1000003 loop_seconds=0.069976167000000006\nRESULT points=1000003 bulk_unlocked_flush=1 batch_points=100000 loop_seconds=0.069976167000000006 drain_seconds=1.2582708760000001 total_seconds_including_drain=1.3282672090000001 points_per_second=752862.82249854133 highest_complete_second_points=0 peak_single_batch_points_per_second=26985090.737367604 write_p50_us=5826.5410000000002 write_p95_us=8556.75 write_p99_us=8556.75 write_max_us=8556.75 write_samples=11 rss_bytes=48238592 preclose_wal_syncs=11 preclose_visible_commits=11 preclose_wal_bytes_written=11347640 preclose_flush_count=5 preclose_compaction_count=0 preclose_wal_sync_ns=6441292 preclose_flush_ns=57446873 preclose_compaction_ns=0 drain_scope=Flush_settle_observation_Close sample_file_output_after_timing=1\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "verify",
+        "/lab/dbs/tmpf9oz29gp/db",
+        "1000003",
+        "100000"
+      ],
+      "case": "verify",
+      "round": 2,
+      "batch": 100000,
+      "exit": 0,
+      "output": "RESULT verified_points=1000003 open_seconds=0.019458291999999999 verification_seconds=0.081070375\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/candidate/tsdb_read_shapes",
+        "/lab/dbs/tmpf9oz29gp/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 2,
+      "batch": 100000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.583 total_us=2.25 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.458 total_us=2.042 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.25 total_us=1.791 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.125 total_us=1.584 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.167 total_us=1.625 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.125 total_us=1.584 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=3.291 total_us=7.291 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=3.167 total_us=6.792 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=3.125 total_us=6.708 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.084 total_us=4.459 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.125 total_us=4.458 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.166 total_us=4.541 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=97.292 total_us=126.792 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=95.166 total_us=123.041 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=96.708 total_us=123.792 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=95.125 total_us=114.958 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=94.25 total_us=113.667 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=93.833 total_us=113 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=370.792 total_us=841.542 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=320.042 total_us=761.208 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=309.083 total_us=735.5 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=293.417 total_us=354.542 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=296.084 total_us=358.459 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=292.833 total_us=354.083 live_sst=19 rss_bytes=16605184\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=11431.25 total_us=16701.625 live_sst=19 rss_bytes=58707968\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=13806.125 total_us=18622.292 live_sst=19 rss_bytes=58765312\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=12495.667 total_us=17034.042 live_sst=19 rss_bytes=58765312\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=12028.875 total_us=14349.041 live_sst=19 rss_bytes=58765312\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=12038.875 total_us=14311.125 live_sst=19 rss_bytes=58765312\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=11755.416 total_us=13969.916 live_sst=19 rss_bytes=58765312\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=41269.208 total_us=133206.292 live_sst=19 rss_bytes=201781248\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=46122.083 total_us=178390.958 live_sst=19 rss_bytes=201781248\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=43316.458 total_us=132775.333 live_sst=19 rss_bytes=201781248\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=51055.459 total_us=62154.042 live_sst=19 rss_bytes=201781248\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=43229.083 total_us=53587 live_sst=19 rss_bytes=201781248\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=43067.125 total_us=53940.583 live_sst=19 rss_bytes=201781248\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/baseline/tsdb_read_shapes",
+        "/lab/dbs/tmpf9oz29gp/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 2,
+      "batch": 100000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.667 total_us=2.459 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.375 total_us=1.958 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.292 total_us=1.834 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.208 total_us=1.666 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.167 total_us=1.667 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.208 total_us=1.708 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=3.333 total_us=6.875 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=3.083 total_us=6.583 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=3.084 total_us=6.584 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.083 total_us=4.375 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.125 total_us=4.416 live_sst=19 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.083 total_us=4.375 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=96.083 total_us=121.083 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=84.916 total_us=107.583 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=81.875 total_us=105.333 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=77.291 total_us=89.541 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=81.416 total_us=93.708 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=81.208 total_us=93.792 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=339.833 total_us=809.958 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=324.417 total_us=771.709 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=310.292 total_us=742.625 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=296.459 total_us=311.459 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=186.417 total_us=258.167 live_sst=19 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=302.375 total_us=363.333 live_sst=19 rss_bytes=16605184\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=11916.375 total_us=16044.834 live_sst=19 rss_bytes=59023360\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=13118.25 total_us=17269.291 live_sst=19 rss_bytes=59023360\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=12637.208 total_us=16713.708 live_sst=19 rss_bytes=59023360\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=12846.875 total_us=14993 live_sst=19 rss_bytes=59023360\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=12721.166 total_us=14779.083 live_sst=19 rss_bytes=59023360\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=12211.834 total_us=14438.501 live_sst=19 rss_bytes=59023360\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=46276 total_us=130779.208 live_sst=19 rss_bytes=202629120\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=41514.125 total_us=126718.333 live_sst=19 rss_bytes=202629120\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=41734.333 total_us=127019.167 live_sst=19 rss_bytes=202629120\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=42675.125 total_us=52632.5 live_sst=19 rss_bytes=202629120\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=42058.25 total_us=52595.75 live_sst=19 rss_bytes=202629120\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=41164.5 total_us=51034 live_sst=19 rss_bytes=202629120\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "write",
+        "/lab/dbs/tmpvg7w6fk4/db",
+        "1000003",
+        "16000"
+      ],
+      "case": "write",
+      "round": 2,
+      "batch": 16000,
+      "exit": 0,
+      "output": "CHECKPOINT points=1000003 loop_seconds=0.104587875\nRESULT points=1000003 bulk_unlocked_flush=1 batch_points=16000 loop_seconds=0.104587875 drain_seconds=1.2575657920000001 total_seconds_including_drain=1.3621741679999999 points_per_second=734122.71609014983 highest_complete_second_points=0 peak_single_batch_points_per_second=15338526.063511085 write_p50_us=1261.6669999999999 write_p95_us=3384.5 write_p99_us=5711.625 write_max_us=5711.625 write_samples=63 rss_bytes=31760384 preclose_wal_syncs=63 preclose_visible_commits=63 preclose_wal_bytes_written=11349564 preclose_flush_count=5 preclose_compaction_count=0 preclose_wal_sync_ns=25114876 preclose_flush_ns=49270501 preclose_compaction_ns=0 drain_scope=Flush_settle_observation_Close sample_file_output_after_timing=1\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "verify",
+        "/lab/dbs/tmpvg7w6fk4/db",
+        "1000003",
+        "16000"
+      ],
+      "case": "verify",
+      "round": 2,
+      "batch": 16000,
+      "exit": 0,
+      "output": "RESULT verified_points=1000003 open_seconds=0.018940042000000001 verification_seconds=0.088071750000000004\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/candidate/tsdb_read_shapes",
+        "/lab/dbs/tmpvg7w6fk4/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 2,
+      "batch": 16000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.625 total_us=2.375 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.417 total_us=2.084 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.25 total_us=1.834 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.125 total_us=1.625 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.166 total_us=1.708 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.25 total_us=1.75 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=3.917 total_us=7.834 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=3.875 total_us=8 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=3.833 total_us=7.75 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.709 total_us=5.334 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.792 total_us=5.375 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.792 total_us=5.417 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=45.041 total_us=58.791 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=41.334 total_us=53.042 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=41.834 total_us=53 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=39.041 total_us=43 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=38.834 total_us=42.75 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=38.75 total_us=42.667 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=432 total_us=936.542 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=432.042 total_us=901.542 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=430.208 total_us=877.167 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=416.292 total_us=503.583 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=413.209 total_us=501.542 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=417.583 total_us=504.083 live_sst=20 rss_bytes=16605184\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=9308.666 total_us=13265.125 live_sst=20 rss_bytes=59797504\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=10719.5 total_us=14639.916 live_sst=20 rss_bytes=59797504\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=10686.375 total_us=14619.25 live_sst=20 rss_bytes=59797504\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=10939.75 total_us=13011.167 live_sst=20 rss_bytes=59797504\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=10554.791 total_us=12641 live_sst=20 rss_bytes=59797504\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=10526.917 total_us=12627.834 live_sst=20 rss_bytes=59797504\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=58974.291 total_us=152399.416 live_sst=20 rss_bytes=245190656\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=52393.5 total_us=147130.708 live_sst=20 rss_bytes=245190656\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=52513.5 total_us=146197.959 live_sst=20 rss_bytes=245190656\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=52498.167 total_us=66249.958 live_sst=20 rss_bytes=245190656\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=52038 total_us=65663.875 live_sst=20 rss_bytes=245190656\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=52244.333 total_us=66084.333 live_sst=20 rss_bytes=245190656\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/baseline/tsdb_read_shapes",
+        "/lab/dbs/tmpvg7w6fk4/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 2,
+      "batch": 16000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.542 total_us=2.292 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.375 total_us=1.958 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.167 total_us=1.709 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.042 total_us=1.5 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.125 total_us=1.625 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.083 total_us=1.583 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=3.958 total_us=7.75 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=3.75 total_us=7.584 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=3.791 total_us=7.583 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.708 total_us=5.291 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.708 total_us=5.25 live_sst=20 rss_bytes=16605184\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.708 total_us=5.291 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=59.041 total_us=72.625 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=47.792 total_us=60 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=47.458 total_us=58.542 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=45.542 total_us=49.25 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=44.666 total_us=48.291 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=44.583 total_us=48.25 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=434.416 total_us=1017.625 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=399.708 total_us=867.708 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=400 total_us=846.292 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=390.291 total_us=474.958 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=387.333 total_us=471.25 live_sst=20 rss_bytes=16605184\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=381.75 total_us=470.125 live_sst=20 rss_bytes=16605184\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=13228 total_us=17347.667 live_sst=20 rss_bytes=59609088\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=12867.166 total_us=17004 live_sst=20 rss_bytes=59813888\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=13073.375 total_us=17203.667 live_sst=20 rss_bytes=59813888\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=12895.083 total_us=15140.416 live_sst=20 rss_bytes=59875328\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=12987.083 total_us=15300.5 live_sst=20 rss_bytes=59875328\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=12780.542 total_us=15017.5 live_sst=20 rss_bytes=59875328\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=58674.709 total_us=150490.834 live_sst=20 rss_bytes=246673408\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=51895.75 total_us=144909 live_sst=20 rss_bytes=246673408\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=52101.083 total_us=144964.541 live_sst=20 rss_bytes=246673408\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=51581.5 total_us=65116.375 live_sst=20 rss_bytes=246685696\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=53965.375 total_us=67897.75 live_sst=20 rss_bytes=246685696\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=53618.791 total_us=67876.375 live_sst=20 rss_bytes=246685696\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_aggregate_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_aggregate_bench",
+        "4000",
+        "100",
+        "1",
+        "3"
+      ],
+      "case": "aggregate",
+      "round": 2,
+      "window": 1,
+      "exit": 0,
+      "output": "operation=count points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0371951 min_seconds=0.0368646 max_seconds=0.0382667 results_per_second=1.07541e+07 rss_bytes=16605184 disk_bytes=6169582\noperation=sum points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0381848 min_seconds=0.0379923 max_seconds=0.0381983 results_per_second=1.04754e+07 rss_bytes=16605184 disk_bytes=6169582\noperation=min points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0369576 min_seconds=0.0367467 max_seconds=0.0373216 results_per_second=1.08232e+07 rss_bytes=16605184 disk_bytes=6169582\noperation=max points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0375183 min_seconds=0.0371504 max_seconds=0.0376012 results_per_second=1.06615e+07 rss_bytes=16605184 disk_bytes=6169582\noperation=avg points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0376426 min_seconds=0.0375261 max_seconds=0.0379881 results_per_second=1.06263e+07 rss_bytes=16605184 disk_bytes=6169582\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_aggregate_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_aggregate_bench",
+        "4000",
+        "100",
+        "100",
+        "3"
+      ],
+      "case": "aggregate",
+      "round": 2,
+      "window": 100,
+      "exit": 0,
+      "output": "operation=count points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.00992162 min_seconds=0.009911 max_seconds=0.0102398 results_per_second=403160 rss_bytes=16605184 disk_bytes=6169581\noperation=sum points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.00982379 min_seconds=0.00980008 max_seconds=0.00984767 results_per_second=407175 rss_bytes=16605184 disk_bytes=6169581\noperation=min points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.00970871 min_seconds=0.00962325 max_seconds=0.00981258 results_per_second=412001 rss_bytes=16605184 disk_bytes=6169581\noperation=max points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.00975158 min_seconds=0.00973304 max_seconds=0.00976646 results_per_second=410190 rss_bytes=16605184 disk_bytes=6169581\noperation=avg points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.00978667 min_seconds=0.00975483 max_seconds=0.00978775 results_per_second=408719 rss_bytes=16605184 disk_bytes=6169581\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmpc1egm_mq/db"
+      ],
+      "case": "seed",
+      "round": 2,
+      "hot": false,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=0 batch_points=16000 unlocked_flush=1 seconds=1.37135 throughput=729211 write_seconds=0.118413 write_throughput=8.44501e+06 drain_seconds=1.25294 drain_compact_seconds=0 rss_bytes=30511104 disk_bytes=12361086 sstables=20 series_index_entries=50000 page_index_entries=50000 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12360439 recovery_seconds=0.106968 flush_count=6 flush_ms=60.3049 flush_lock_ms=14.4829 flush_write_ms=40.7678 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=24.1992 wal_bytes_written=11362367 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1318.92 write_p95_us=4185.08 write_p99_us=6356.38\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_mixed_bench",
+        "8",
+        "--path",
+        "/lab/dbs/tmpc1egm_mq/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003"
+      ],
+      "case": "mixed",
+      "round": 2,
+      "hot": false,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=8.00297 unlocked_flush=0 writers=4 readers=16 series_per_writer=100 written=4090900 write_throughput=511172 scans=561803 scan_throughput=70199.3 scan_errors=0 scan_p50_us=16.917 scan_p95_us=896.583 scan_p99_us=1835.25 scan_max_us=28708.2 rss_bytes=53846016 disk_bytes=77286469 flush_count=41 compaction_count=5 obsolete_sstables=0 wal_bytes=1140461 visible_version=40972 commits=40909 wal_syncs=12683 syncs_per_second=1584.79 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=592.792 write_p95_us=1576.33 write_p99_us=4598.17 initial_points=1000003 write_start_timestamp=137 scanned_points=174366802 historical_read_points=56178160 current_rss_bytes=30347264 peak_rss_bytes=53846016\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmpiayah_4u/db",
+        "--hot-series",
+        "8",
+        "--hot-fraction",
+        "0.5"
+      ],
+      "case": "seed",
+      "round": 2,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=8 batch_points=16000 unlocked_flush=1 seconds=1.35687 throughput=736991 write_seconds=0.111466 write_throughput=8.97138e+06 drain_seconds=1.24541 drain_compact_seconds=0 rss_bytes=33366016 disk_bytes=12435024 sstables=12 series_index_entries=30023 page_index_entries=33914 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12434576 recovery_seconds=0.0803454 flush_count=4 flush_ms=46.0121 flush_lock_ms=9.70658 flush_write_ms=32.8188 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=21.0366 wal_bytes_written=11436664 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1220.5 write_p95_us=3653.96 write_p99_us=8038.08\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_mixed_bench",
+        "8",
+        "--path",
+        "/lab/dbs/tmpiayah_4u/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003",
+        "--hot"
+      ],
+      "case": "mixed",
+      "round": 2,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=8.0204 unlocked_flush=0 writers=4 readers=16 series_per_writer=2 written=4509900 write_throughput=562303 scans=660288 scan_throughput=82326 scan_errors=0 scan_p50_us=12.5 scan_p95_us=739.791 scan_p99_us=1564.96 scan_max_us=62458.2 rss_bytes=64786432 disk_bytes=79025415 flush_count=46 compaction_count=6 obsolete_sstables=0 wal_bytes=13370 visible_version=45162 commits=45099 wal_syncs=13404 syncs_per_second=1671.24 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=504.583 write_p95_us=1320.54 write_p99_us=5355.5 initial_points=1000003 write_start_timestamp=62687 scanned_points=215468447 historical_read_points=63552747 current_rss_bytes=32083968 peak_rss_bytes=64786432\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_aggregate_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_aggregate_bench",
+        "4000",
+        "100",
+        "1",
+        "3"
+      ],
+      "case": "aggregate",
+      "round": 2,
+      "window": 1,
+      "exit": 0,
+      "output": "operation=count points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0435547 min_seconds=0.0428872 max_seconds=0.046006 results_per_second=9.18385e+06 rss_bytes=16998400 disk_bytes=6169582\noperation=sum points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0425165 min_seconds=0.0419119 max_seconds=0.0427046 results_per_second=9.40811e+06 rss_bytes=16998400 disk_bytes=6169582\noperation=min points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0393899 min_seconds=0.0384534 max_seconds=0.0407249 results_per_second=1.01549e+07 rss_bytes=16998400 disk_bytes=6169582\noperation=max points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0414314 min_seconds=0.0383131 max_seconds=0.0415197 results_per_second=9.65451e+06 rss_bytes=16998400 disk_bytes=6169582\noperation=avg points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0424647 min_seconds=0.0422727 max_seconds=0.0425642 results_per_second=9.4196e+06 rss_bytes=16998400 disk_bytes=6169582\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_aggregate_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_aggregate_bench",
+        "4000",
+        "100",
+        "100",
+        "3"
+      ],
+      "case": "aggregate",
+      "round": 2,
+      "window": 100,
+      "exit": 0,
+      "output": "operation=count points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0231464 min_seconds=0.0229536 max_seconds=0.0240768 results_per_second=172813 rss_bytes=16998400 disk_bytes=6136535\noperation=sum points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0227084 min_seconds=0.022501 max_seconds=0.0227287 results_per_second=176146 rss_bytes=16998400 disk_bytes=6136535\noperation=min points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0227376 min_seconds=0.0226777 max_seconds=0.0231269 results_per_second=175920 rss_bytes=16998400 disk_bytes=6136535\noperation=max points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0227182 min_seconds=0.0226554 max_seconds=0.024339 results_per_second=176070 rss_bytes=16998400 disk_bytes=6136535\noperation=avg points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0228842 min_seconds=0.0227362 max_seconds=0.0241383 results_per_second=174793 rss_bytes=16998400 disk_bytes=6136535\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmph0f5itth/db"
+      ],
+      "case": "seed",
+      "round": 2,
+      "hot": false,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=0 batch_points=16000 unlocked_flush=1 seconds=1.36089 throughput=734814 write_seconds=0.122228 write_throughput=8.18146e+06 drain_seconds=1.23867 drain_compact_seconds=0 rss_bytes=30507008 disk_bytes=12361086 sstables=20 series_index_entries=50000 page_index_entries=50000 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12360439 recovery_seconds=0.110968 flush_count=6 flush_ms=62.0937 flush_lock_ms=15.469 flush_write_ms=41.3233 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=22.5892 wal_bytes_written=11362367 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1307.62 write_p95_us=5144.42 write_p99_us=6493.33\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_mixed_bench",
+        "8",
+        "--path",
+        "/lab/dbs/tmph0f5itth/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003"
+      ],
+      "case": "mixed",
+      "round": 2,
+      "hot": false,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=8.0014 unlocked_flush=0 writers=4 readers=16 series_per_writer=100 written=4061800 write_throughput=507636 scans=572671 scan_throughput=71571.3 scan_errors=0 scan_p50_us=15.792 scan_p95_us=902.417 scan_p99_us=1803.5 scan_max_us=20269.6 rss_bytes=54669312 disk_bytes=76406398 flush_count=41 compaction_count=5 obsolete_sstables=0 wal_bytes=725991 visible_version=40681 commits=40618 wal_syncs=12604 syncs_per_second=1575.22 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=598.958 write_p95_us=1636.5 write_p99_us=4439.75 initial_points=1000003 write_start_timestamp=137 scanned_points=171407361 historical_read_points=57265525 current_rss_bytes=29741056 peak_rss_bytes=54669312\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmpe4s34zth/db",
+        "--hot-series",
+        "8",
+        "--hot-fraction",
+        "0.5"
+      ],
+      "case": "seed",
+      "round": 2,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=8 batch_points=16000 unlocked_flush=1 seconds=1.37918 throughput=725071 write_seconds=0.110404 write_throughput=9.05769e+06 drain_seconds=1.26878 drain_compact_seconds=0 rss_bytes=33222656 disk_bytes=12435023 sstables=12 series_index_entries=30023 page_index_entries=33914 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12434576 recovery_seconds=0.088891 flush_count=4 flush_ms=48.0956 flush_lock_ms=13.215 flush_write_ms=31.2594 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=25.5008 wal_bytes_written=11436664 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1247.17 write_p95_us=3560.58 write_p99_us=5951.62\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_mixed_bench",
+        "8",
+        "--path",
+        "/lab/dbs/tmpe4s34zth/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003",
+        "--hot"
+      ],
+      "case": "mixed",
+      "round": 2,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=8.01028 unlocked_flush=0 writers=4 readers=16 series_per_writer=2 written=4399100 write_throughput=549182 scans=626045 scan_throughput=78155.2 scan_errors=0 scan_p50_us=13.5 scan_p95_us=793.584 scan_p99_us=1679.29 scan_max_us=46736 rss_bytes=62500864 disk_bytes=78429866 flush_count=44 compaction_count=5 obsolete_sstables=0 wal_bytes=1189930 visible_version=44054 commits=43991 wal_syncs=13132 syncs_per_second=1639.39 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=531.875 write_p95_us=1413.46 write_p99_us=4926.12 initial_points=1000003 write_start_timestamp=62687 scanned_points=202379005 historical_read_points=60340005 current_rss_bytes=30732288 peak_rss_bytes=62500864\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "write",
+        "/lab/dbs/tmp3284ok91/db",
+        "1000003",
+        "100000"
+      ],
+      "case": "write",
+      "round": 3,
+      "batch": 100000,
+      "exit": 0,
+      "output": "CHECKPOINT points=1000003 loop_seconds=0.067503292000000006\nRESULT points=1000003 bulk_unlocked_flush=1 batch_points=100000 loop_seconds=0.067503292000000006 drain_seconds=1.2776878759999999 total_seconds_including_drain=1.345212168 points_per_second=743379.38935443829 highest_complete_second_points=0 peak_single_batch_points_per_second=23891534.345394656 write_p50_us=6222.875 write_p95_us=10251.417000000001 write_p99_us=10251.417000000001 write_max_us=10251.417000000001 write_samples=11 rss_bytes=48177152 preclose_wal_syncs=11 preclose_visible_commits=11 preclose_wal_bytes_written=11347640 preclose_flush_count=5 preclose_compaction_count=0 preclose_wal_sync_ns=8450208 preclose_flush_ns=70910832 preclose_compaction_ns=0 drain_scope=Flush_settle_observation_Close sample_file_output_after_timing=1\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "verify",
+        "/lab/dbs/tmp3284ok91/db",
+        "1000003",
+        "100000"
+      ],
+      "case": "verify",
+      "round": 3,
+      "batch": 100000,
+      "exit": 0,
+      "output": "RESULT verified_points=1000003 open_seconds=0.017915541 verification_seconds=0.081902583000000001\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/baseline/tsdb_read_shapes",
+        "/lab/dbs/tmp3284ok91/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 3,
+      "batch": 100000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.541 total_us=2.25 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.291 total_us=1.875 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.167 total_us=1.667 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.125 total_us=1.542 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.125 total_us=1.542 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.125 total_us=1.5 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=3.25 total_us=6.875 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=3.25 total_us=6.875 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=3.209 total_us=6.75 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.083 total_us=4.333 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.083 total_us=4.416 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.042 total_us=4.334 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=69.958 total_us=86.292 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=52.333 total_us=67.75 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=49.875 total_us=61.75 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=48 total_us=51.875 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=47.208 total_us=51.042 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=47.25 total_us=51.083 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=309.417 total_us=774.459 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=303.416 total_us=739.208 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=302.083 total_us=722 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=298.333 total_us=363.375 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=293.917 total_us=357.959 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=307.208 total_us=370.583 live_sst=16 rss_bytes=16998400\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=13492.875 total_us=18070.291 live_sst=16 rss_bytes=58699776\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=13928.875 total_us=18910.292 live_sst=16 rss_bytes=58798080\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=13728.792 total_us=18121.542 live_sst=16 rss_bytes=58826752\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=13167.917 total_us=15591.209 live_sst=16 rss_bytes=58826752\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=13347.917 total_us=15663.75 live_sst=16 rss_bytes=58826752\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=13039.875 total_us=15388.292 live_sst=16 rss_bytes=58826752\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=47744.125 total_us=132349.417 live_sst=16 rss_bytes=202407936\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=42021.792 total_us=128594.584 live_sst=16 rss_bytes=202407936\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=42330 total_us=128764.625 live_sst=16 rss_bytes=202407936\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=41856.417 total_us=52026.5 live_sst=16 rss_bytes=202407936\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=41829.417 total_us=51993.584 live_sst=16 rss_bytes=202407936\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=41984.333 total_us=52281.375 live_sst=16 rss_bytes=202407936\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/candidate/tsdb_read_shapes",
+        "/lab/dbs/tmp3284ok91/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 3,
+      "batch": 100000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.666 total_us=2.458 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.5 total_us=2.125 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.25 total_us=1.792 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.125 total_us=1.583 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.167 total_us=1.625 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.166 total_us=1.625 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=3.292 total_us=6.75 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=3.209 total_us=6.75 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=3.209 total_us=7.084 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.083 total_us=4.416 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.167 total_us=4.5 live_sst=16 rss_bytes=16998400\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.125 total_us=4.458 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=45.709 total_us=58.459 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=43.959 total_us=54.75 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=42.542 total_us=52.75 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=44.375 total_us=47.875 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=41.625 total_us=45.042 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=41.458 total_us=44.916 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=329.083 total_us=784.542 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=314.292 total_us=747.917 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=300.125 total_us=719.708 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=295.583 total_us=357.083 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=307.375 total_us=368.75 live_sst=16 rss_bytes=16998400\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=299.417 total_us=361.958 live_sst=16 rss_bytes=16998400\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=9926.333 total_us=14143.875 live_sst=16 rss_bytes=58544128\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=12001.25 total_us=16403.792 live_sst=16 rss_bytes=58544128\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=11442.375 total_us=15973.542 live_sst=16 rss_bytes=58544128\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=11203.625 total_us=13763.375 live_sst=16 rss_bytes=58544128\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=13128.458 total_us=15613.25 live_sst=16 rss_bytes=58544128\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=11181.166 total_us=13340.25 live_sst=16 rss_bytes=58544128\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=46625 total_us=130525.334 live_sst=16 rss_bytes=201523200\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=41616.292 total_us=125715.958 live_sst=16 rss_bytes=201523200\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=41759.541 total_us=126164.875 live_sst=16 rss_bytes=201523200\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=41851.167 total_us=51711.833 live_sst=16 rss_bytes=201523200\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=42328.375 total_us=52333.833 live_sst=16 rss_bytes=201523200\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=41912.542 total_us=51975.542 live_sst=16 rss_bytes=201523200\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "write",
+        "/lab/dbs/tmpkb2c2y5r/db",
+        "1000003",
+        "16000"
+      ],
+      "case": "write",
+      "round": 3,
+      "batch": 16000,
+      "exit": 0,
+      "output": "CHECKPOINT points=1000003 loop_seconds=0.097355999999999998\nRESULT points=1000003 bulk_unlocked_flush=1 batch_points=16000 loop_seconds=0.097355999999999998 drain_seconds=1.2543059590000001 total_seconds_including_drain=1.3516809169999999 points_per_second=739821.79331159417 highest_complete_second_points=0 peak_single_batch_points_per_second=16073003.582270673 write_p50_us=1205.875 write_p95_us=3258.5 write_p99_us=6137.75 write_max_us=6137.75 write_samples=63 rss_bytes=32284672 preclose_wal_syncs=63 preclose_visible_commits=63 preclose_wal_bytes_written=11349564 preclose_flush_count=5 preclose_compaction_count=0 preclose_wal_sync_ns=22298955 preclose_flush_ns=43773541 preclose_compaction_ns=0 drain_scope=Flush_settle_observation_Close sample_file_output_after_timing=1\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "verify",
+        "/lab/dbs/tmpkb2c2y5r/db",
+        "1000003",
+        "16000"
+      ],
+      "case": "verify",
+      "round": 3,
+      "batch": 16000,
+      "exit": 0,
+      "output": "RESULT verified_points=1000003 open_seconds=0.020121416999999999 verification_seconds=0.096072958\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/baseline/tsdb_read_shapes",
+        "/lab/dbs/tmpkb2c2y5r/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 3,
+      "batch": 16000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.666 total_us=2.333 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.334 total_us=1.959 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.25 total_us=1.792 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.125 total_us=1.625 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.125 total_us=1.625 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.167 total_us=1.667 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=4.208 total_us=8.083 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=4 total_us=7.875 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=4.042 total_us=7.917 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.875 total_us=5.542 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.916 total_us=5.583 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.875 total_us=5.541 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=55.459 total_us=69.5 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=51.167 total_us=62.75 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=49.834 total_us=60.917 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=46.542 total_us=50.5 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=46.25 total_us=50.208 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=46.083 total_us=50.041 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=432.708 total_us=1014.083 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=391.417 total_us=867.709 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=392.75 total_us=858.333 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=388.167 total_us=471.959 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=388.125 total_us=470.334 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=380.458 total_us=465.25 live_sst=20 rss_bytes=17129472\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=14092.625 total_us=18783.875 live_sst=20 rss_bytes=60411904\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=13846.458 total_us=18122.125 live_sst=20 rss_bytes=60473344\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=13677.917 total_us=18055.083 live_sst=20 rss_bytes=60473344\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=13107.708 total_us=15102.625 live_sst=20 rss_bytes=60473344\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=12066.291 total_us=14269.166 live_sst=20 rss_bytes=60563456\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=12847.542 total_us=15045.958 live_sst=20 rss_bytes=60563456\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=51246.083 total_us=145559.291 live_sst=20 rss_bytes=245837824\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=51214.75 total_us=144705.876 live_sst=20 rss_bytes=245837824\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=50877.25 total_us=143106.584 live_sst=20 rss_bytes=245837824\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=50935.708 total_us=63639.333 live_sst=20 rss_bytes=245964800\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=51887 total_us=63755.042 live_sst=20 rss_bytes=245964800\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=50813.375 total_us=63361.417 live_sst=20 rss_bytes=246018048\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/candidate/tsdb_read_shapes",
+        "/lab/dbs/tmpkb2c2y5r/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 3,
+      "batch": 16000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.625 total_us=2.334 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.375 total_us=2 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.5 total_us=2.125 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.125 total_us=1.583 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.166 total_us=1.625 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.167 total_us=1.625 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=3.959 total_us=7.584 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=4.042 total_us=7.625 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=3.667 total_us=7.625 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.583 total_us=5.083 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.625 total_us=5.166 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.875 total_us=5.416 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=47.917 total_us=61.792 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=43.292 total_us=55.667 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=43.75 total_us=55.25 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=41.292 total_us=45.334 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=39.791 total_us=43.791 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=39.292 total_us=43.208 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=404.958 total_us=900.958 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=406.125 total_us=875.25 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=408.041 total_us=866.125 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=380.583 total_us=460.875 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=387.875 total_us=468.292 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=388.667 total_us=469.667 live_sst=20 rss_bytes=17129472\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=9735.667 total_us=13727.333 live_sst=20 rss_bytes=60395520\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=11065.541 total_us=14951.666 live_sst=20 rss_bytes=60395520\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=10990.583 total_us=14896.875 live_sst=20 rss_bytes=60395520\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=10768.917 total_us=12831.333 live_sst=20 rss_bytes=60395520\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=10653.875 total_us=12729.917 live_sst=20 rss_bytes=60395520\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=10852.084 total_us=12925.792 live_sst=20 rss_bytes=60395520\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=58154.292 total_us=153296.209 live_sst=20 rss_bytes=249131008\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=51894.541 total_us=146618 live_sst=20 rss_bytes=249131008\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=51657.375 total_us=145868 live_sst=20 rss_bytes=249131008\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=51490.125 total_us=64419.083 live_sst=20 rss_bytes=249131008\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=51631.709 total_us=64496.875 live_sst=20 rss_bytes=249131008\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=51846.542 total_us=64146.042 live_sst=20 rss_bytes=249131008\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "write",
+        "/lab/dbs/tmp4uiumato/db",
+        "1000003",
+        "32000"
+      ],
+      "case": "write",
+      "round": 3,
+      "batch": 32000,
+      "exit": 0,
+      "output": "CHECKPOINT points=1000003 loop_seconds=0.089372167000000002\nRESULT points=1000003 bulk_unlocked_flush=1 batch_points=32000 loop_seconds=0.089372167000000002 drain_seconds=1.249682 total_seconds_including_drain=1.339073001 points_per_second=746787.51588092092 highest_complete_second_points=0 peak_single_batch_points_per_second=21087314.662273478 write_p50_us=2042.9580000000001 write_p95_us=5523.4170000000004 write_p99_us=6118.0410000000002 write_max_us=6118.0410000000002 write_samples=32 rss_bytes=35921920 preclose_wal_syncs=32 preclose_visible_commits=32 preclose_wal_bytes_written=11348417 preclose_flush_count=5 preclose_compaction_count=0 preclose_wal_sync_ns=16008751 preclose_flush_ns=58339041 preclose_compaction_ns=0 drain_scope=Flush_settle_observation_Close sample_file_output_after_timing=1\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bulk_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bulk_bench",
+        "verify",
+        "/lab/dbs/tmp4uiumato/db",
+        "1000003",
+        "32000"
+      ],
+      "case": "verify",
+      "round": 3,
+      "batch": 32000,
+      "exit": 0,
+      "output": "RESULT verified_points=1000003 open_seconds=0.018692291999999999 verification_seconds=0.090621041999999999\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/baseline/tsdb_read_shapes",
+        "/lab/dbs/tmp4uiumato/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 3,
+      "batch": 32000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.458 total_us=2.166 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.333 total_us=1.916 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.208 total_us=1.75 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.042 total_us=1.5 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.125 total_us=1.625 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.083 total_us=1.541 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=3.917 total_us=7.625 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=3.791 total_us=7.583 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=3.792 total_us=7.625 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.75 total_us=5.375 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.709 total_us=5.334 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.75 total_us=5.333 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=51.459 total_us=65 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=46.125 total_us=57.625 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=46.334 total_us=57.417 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=43.333 total_us=47.208 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=43.083 total_us=46.833 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=42.542 total_us=46.334 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=439.917 total_us=936.292 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=412.666 total_us=877.166 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=394.083 total_us=840.042 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=393.125 total_us=476.833 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=388.958 total_us=473.417 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=388.667 total_us=472.792 live_sst=20 rss_bytes=17129472\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=13480.583 total_us=17781.708 live_sst=20 rss_bytes=59510784\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=13057.333 total_us=17410.5 live_sst=20 rss_bytes=59510784\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=12820 total_us=16993.083 live_sst=20 rss_bytes=59510784\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=12913.583 total_us=15165.25 live_sst=20 rss_bytes=59510784\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=12693.667 total_us=14849.917 live_sst=20 rss_bytes=59510784\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=12513.583 total_us=14742.458 live_sst=20 rss_bytes=59510784\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=57597.792 total_us=151639.709 live_sst=20 rss_bytes=247042048\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=51085.916 total_us=142241.125 live_sst=20 rss_bytes=247042048\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=50329.167 total_us=142021.792 live_sst=20 rss_bytes=247042048\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=51401.458 total_us=63266.833 live_sst=20 rss_bytes=247042048\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=50912.125 total_us=63197 live_sst=20 rss_bytes=247042048\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=51226.5 total_us=63277.5 live_sst=20 rss_bytes=247042048\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_read_shapes",
+      "cmd": [
+        "/lab/candidate/tsdb_read_shapes",
+        "/lab/dbs/tmp4uiumato/db",
+        "1000003",
+        "3"
+      ],
+      "case": "scan",
+      "round": 3,
+      "batch": 32000,
+      "exit": 0,
+      "output": "shape=scan ids=1 wide=0 early=0 rep=0 rows=3 first_us=1.584 total_us=2.292 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=0 rep=1 rows=3 first_us=1.375 total_us=2 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=0 rep=2 rows=3 first_us=1.208 total_us=1.75 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=1 rep=0 rows=1 first_us=1.125 total_us=1.625 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=1 rep=1 rows=1 first_us=1.166 total_us=1.625 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=0 early=1 rep=2 rows=1 first_us=1.167 total_us=1.667 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=0 rep=0 rows=100 first_us=4 total_us=7.75 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=0 rep=1 rows=100 first_us=3.916 total_us=7.666 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=0 rep=2 rows=100 first_us=3.917 total_us=7.583 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=1 rep=0 rows=1 first_us=3.833 total_us=5.416 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=1 rep=1 rows=1 first_us=3.875 total_us=5.458 live_sst=20 rss_bytes=17129472\nshape=scan ids=1 wide=1 early=1 rep=2 rows=1 first_us=3.875 total_us=5.417 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=0 rep=0 rows=300 first_us=43.125 total_us=56.708 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=0 rep=1 rows=300 first_us=40.166 total_us=51.5 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=0 rep=2 rows=300 first_us=40.125 total_us=51.083 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=1 rep=0 rows=1 first_us=36.708 total_us=40.833 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=1 rep=1 rows=1 first_us=36.667 total_us=40.792 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=0 early=1 rep=2 rows=1 first_us=36.792 total_us=40.917 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=0 rep=0 rows=10000 first_us=440.125 total_us=949.375 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=0 rep=1 rows=10000 first_us=428.167 total_us=895.875 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=0 rep=2 rows=10000 first_us=439.042 total_us=889.417 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=1 rep=0 rows=1 first_us=407.375 total_us=491.916 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=1 rep=1 rows=1 first_us=411.708 total_us=496.042 live_sst=20 rss_bytes=17129472\nshape=scan ids=100 wide=1 early=1 rep=2 rows=1 first_us=410.167 total_us=494.875 live_sst=20 rss_bytes=17129472\nshape=scan ids=10000 wide=0 early=0 rep=0 rows=30000 first_us=9741.417 total_us=13856.708 live_sst=20 rss_bytes=59297792\nshape=scan ids=10000 wide=0 early=0 rep=1 rows=30000 first_us=11031.792 total_us=15039.625 live_sst=20 rss_bytes=59371520\nshape=scan ids=10000 wide=0 early=0 rep=2 rows=30000 first_us=10908.917 total_us=14863.209 live_sst=20 rss_bytes=59371520\nshape=scan ids=10000 wide=0 early=1 rep=0 rows=1 first_us=11136.792 total_us=13321.167 live_sst=20 rss_bytes=59371520\nshape=scan ids=10000 wide=0 early=1 rep=1 rows=1 first_us=10875.709 total_us=13045.167 live_sst=20 rss_bytes=59371520\nshape=scan ids=10000 wide=0 early=1 rep=2 rows=1 first_us=11022.792 total_us=13157.917 live_sst=20 rss_bytes=59371520\nshape=scan ids=10000 wide=1 early=0 rep=0 rows=1000000 first_us=57298.875 total_us=151750.625 live_sst=20 rss_bytes=246272000\nshape=scan ids=10000 wide=1 early=0 rep=1 rows=1000000 first_us=52546.375 total_us=146510.541 live_sst=20 rss_bytes=246272000\nshape=scan ids=10000 wide=1 early=0 rep=2 rows=1000000 first_us=51050.875 total_us=143515.667 live_sst=20 rss_bytes=246284288\nshape=scan ids=10000 wide=1 early=1 rep=0 rows=1 first_us=63952.75 total_us=80904.667 live_sst=20 rss_bytes=246284288\nshape=scan ids=10000 wide=1 early=1 rep=1 rows=1 first_us=54169.208 total_us=68243.042 live_sst=20 rss_bytes=246284288\nshape=scan ids=10000 wide=1 early=1 rep=2 rows=1 first_us=54070.875 total_us=67344.833 live_sst=20 rss_bytes=246284288\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_aggregate_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_aggregate_bench",
+        "4000",
+        "100",
+        "1",
+        "3"
+      ],
+      "case": "aggregate",
+      "round": 3,
+      "window": 1,
+      "exit": 0,
+      "output": "operation=count points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0378363 min_seconds=0.0377592 max_seconds=0.0391949 results_per_second=1.05719e+07 rss_bytes=17260544 disk_bytes=6169581\noperation=sum points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0421501 min_seconds=0.0399735 max_seconds=0.0433408 results_per_second=9.4899e+06 rss_bytes=17260544 disk_bytes=6169581\noperation=min points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0409052 min_seconds=0.0409023 max_seconds=0.0425544 results_per_second=9.7787e+06 rss_bytes=17260544 disk_bytes=6169581\noperation=max points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0392087 min_seconds=0.039144 max_seconds=0.0396466 results_per_second=1.02018e+07 rss_bytes=17260544 disk_bytes=6169581\noperation=avg points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0417698 min_seconds=0.0401582 max_seconds=0.042713 results_per_second=9.57629e+06 rss_bytes=17260544 disk_bytes=6169581\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_aggregate_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_aggregate_bench",
+        "4000",
+        "100",
+        "100",
+        "3"
+      ],
+      "case": "aggregate",
+      "round": 3,
+      "window": 100,
+      "exit": 0,
+      "output": "operation=count points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0237301 min_seconds=0.0234051 max_seconds=0.0240561 results_per_second=168562 rss_bytes=17260544 disk_bytes=6169581\noperation=sum points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.02373 min_seconds=0.0235437 max_seconds=0.0239453 results_per_second=168563 rss_bytes=17260544 disk_bytes=6169581\noperation=min points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0232966 min_seconds=0.0232872 max_seconds=0.023316 results_per_second=171699 rss_bytes=17260544 disk_bytes=6169581\noperation=max points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0227875 min_seconds=0.0227041 max_seconds=0.0231443 results_per_second=175535 rss_bytes=17260544 disk_bytes=6169581\noperation=avg points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0226168 min_seconds=0.0225775 max_seconds=0.0227806 results_per_second=176859 rss_bytes=17260544 disk_bytes=6169581\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmpre7tza1a/db"
+      ],
+      "case": "seed",
+      "round": 3,
+      "hot": false,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=0 batch_points=16000 unlocked_flush=1 seconds=1.3931 throughput=717827 write_seconds=0.125061 write_throughput=7.99613e+06 drain_seconds=1.26804 drain_compact_seconds=0 rss_bytes=31248384 disk_bytes=12361266 sstables=24 series_index_entries=55541 page_index_entries=55541 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12360519 recovery_seconds=0.119256 flush_count=7 flush_ms=71.4128 flush_lock_ms=12.0762 flush_write_ms=48.4764 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=28.7699 wal_bytes_written=11362367 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1325.92 write_p95_us=5205.46 write_p99_us=6316.75\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_mixed_bench",
+        "8",
+        "--path",
+        "/lab/dbs/tmpre7tza1a/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003"
+      ],
+      "case": "mixed",
+      "round": 3,
+      "hot": false,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=8.00109 unlocked_flush=0 writers=4 readers=16 series_per_writer=100 written=4009300 write_throughput=501094 scans=558847 scan_throughput=69846.3 scan_errors=0 scan_p50_us=16.458 scan_p95_us=913.584 scan_p99_us=1840.12 scan_max_us=16651.6 rss_bytes=55631872 disk_bytes=74871342 flush_count=41 compaction_count=5 obsolete_sstables=0 wal_bytes=30751 visible_version=40156 commits=40093 wal_syncs=12398 syncs_per_second=1549.54 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=611.166 write_p95_us=1613.79 write_p99_us=4481.29 initial_points=1000003 write_start_timestamp=137 scanned_points=176495060 historical_read_points=55882476 current_rss_bytes=31678464 peak_rss_bytes=55631872\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmpz4m_lyuh/db",
+        "--hot-series",
+        "8",
+        "--hot-fraction",
+        "0.5"
+      ],
+      "case": "seed",
+      "round": 3,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=8 batch_points=16000 unlocked_flush=1 seconds=1.3629 throughput=733733 write_seconds=0.111701 write_throughput=8.9525e+06 drain_seconds=1.2512 drain_compact_seconds=0 rss_bytes=33869824 disk_bytes=12435023 sstables=12 series_index_entries=30020 page_index_entries=33912 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12434576 recovery_seconds=0.0892699 flush_count=4 flush_ms=47.118 flush_lock_ms=10.4845 flush_write_ms=32.7724 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=26.1975 wal_bytes_written=11436664 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1244.92 write_p95_us=3809.25 write_p99_us=7939.54\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_mixed_bench",
+        "8",
+        "--path",
+        "/lab/dbs/tmpz4m_lyuh/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003",
+        "--hot"
+      ],
+      "case": "mixed",
+      "round": 3,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=8.00089 unlocked_flush=0 writers=4 readers=16 series_per_writer=2 written=4352700 write_throughput=544027 scans=605699 scan_throughput=75704 scan_errors=0 scan_p50_us=14.167 scan_p95_us=800.833 scan_p99_us=1655.58 scan_max_us=62043.9 rss_bytes=66363392 disk_bytes=77088489 flush_count=44 compaction_count=5 obsolete_sstables=0 wal_bytes=590954 visible_version=43590 commits=43527 wal_syncs=13052 syncs_per_second=1631.32 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=533.958 write_p95_us=1365.42 write_p99_us=5011.88 initial_points=1000003 write_start_timestamp=62687 scanned_points=201824470 historical_read_points=59009920 current_rss_bytes=35176448 peak_rss_bytes=66363392\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_aggregate_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_aggregate_bench",
+        "4000",
+        "100",
+        "1",
+        "3"
+      ],
+      "case": "aggregate",
+      "round": 3,
+      "window": 1,
+      "exit": 0,
+      "output": "operation=count points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0411445 min_seconds=0.0394156 max_seconds=0.0416415 results_per_second=9.72184e+06 rss_bytes=17260544 disk_bytes=6169581\noperation=sum points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0416771 min_seconds=0.0405918 max_seconds=0.0421707 results_per_second=9.59759e+06 rss_bytes=17260544 disk_bytes=6169581\noperation=min points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0408147 min_seconds=0.0407159 max_seconds=0.0409708 results_per_second=9.8004e+06 rss_bytes=17260544 disk_bytes=6169581\noperation=max points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0432091 min_seconds=0.0421155 max_seconds=0.0454009 results_per_second=9.25731e+06 rss_bytes=17260544 disk_bytes=6169581\noperation=avg points=400000 series=100 window_ms=1 repeats=3 results_per_run=400000 median_seconds=0.0407719 min_seconds=0.0403849 max_seconds=0.0414916 results_per_second=9.81068e+06 rss_bytes=17260544 disk_bytes=6169581\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_aggregate_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_aggregate_bench",
+        "4000",
+        "100",
+        "100",
+        "3"
+      ],
+      "case": "aggregate",
+      "round": 3,
+      "window": 100,
+      "exit": 0,
+      "output": "operation=count points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.00999567 min_seconds=0.00987367 max_seconds=0.0103047 results_per_second=400173 rss_bytes=17260544 disk_bytes=6158608\noperation=sum points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0098045 min_seconds=0.00977208 max_seconds=0.00984317 results_per_second=407976 rss_bytes=17260544 disk_bytes=6158608\noperation=min points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0097545 min_seconds=0.009689 max_seconds=0.009776 results_per_second=410067 rss_bytes=17260544 disk_bytes=6158608\noperation=max points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.00973721 min_seconds=0.009657 max_seconds=0.00975758 results_per_second=410795 rss_bytes=17260544 disk_bytes=6158608\noperation=avg points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.00980025 min_seconds=0.00976817 max_seconds=0.0112857 results_per_second=408153 rss_bytes=17260544 disk_bytes=6158608\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmp4g6662k4/db"
+      ],
+      "case": "seed",
+      "round": 3,
+      "hot": false,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=0 batch_points=16000 unlocked_flush=1 seconds=1.38059 throughput=724329 write_seconds=0.121567 write_throughput=8.22595e+06 drain_seconds=1.25902 drain_compact_seconds=0 rss_bytes=30580736 disk_bytes=12361087 sstables=20 series_index_entries=50000 page_index_entries=50000 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12360439 recovery_seconds=0.111645 flush_count=6 flush_ms=60.601 flush_lock_ms=12.7547 flush_write_ms=41.5138 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=25.8999 wal_bytes_written=11362367 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1316.62 write_p95_us=5081.88 write_p99_us=6848.5\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_mixed_bench",
+        "8",
+        "--path",
+        "/lab/dbs/tmp4g6662k4/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003"
+      ],
+      "case": "mixed",
+      "round": 3,
+      "hot": false,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=8.00131 unlocked_flush=0 writers=4 readers=16 series_per_writer=100 written=3921600 write_throughput=490120 scans=549999 scan_throughput=68738.6 scan_errors=0 scan_p50_us=15.958 scan_p95_us=931.75 scan_p99_us=1948.54 scan_max_us=22206.5 rss_bytes=53927936 disk_bytes=73609497 flush_count=40 compaction_count=5 obsolete_sstables=0 wal_bytes=172473 visible_version=39279 commits=39216 wal_syncs=12246 syncs_per_second=1530.5 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=615.125 write_p95_us=1709.33 write_p99_us=4799.79 initial_points=1000003 write_start_timestamp=137 scanned_points=171045664 historical_read_points=54998467 current_rss_bytes=31653888 peak_rss_bytes=53927936\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmpbe62ebjw/db",
+        "--hot-series",
+        "8",
+        "--hot-fraction",
+        "0.5"
+      ],
+      "case": "seed",
+      "round": 3,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=8 batch_points=16000 unlocked_flush=1 seconds=1.3518 throughput=739757 write_seconds=0.10567 write_throughput=9.46346e+06 drain_seconds=1.24613 drain_compact_seconds=0 rss_bytes=34902016 disk_bytes=12435023 sstables=12 series_index_entries=30020 page_index_entries=33912 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12434576 recovery_seconds=0.0865249 flush_count=4 flush_ms=51.3988 flush_lock_ms=13.1063 flush_write_ms=34.7586 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=26.6229 wal_bytes_written=11436664 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1210.71 write_p95_us=3601.83 write_p99_us=5627.5\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/candidate/tsdb_mixed_bench",
+        "8",
+        "--path",
+        "/lab/dbs/tmpbe62ebjw/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003",
+        "--hot"
+      ],
+      "case": "mixed",
+      "round": 3,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=8.01572 unlocked_flush=0 writers=4 readers=16 series_per_writer=2 written=4377900 write_throughput=546164 scans=643976 scan_throughput=80339.2 scan_errors=0 scan_p50_us=12.625 scan_p95_us=771.5 scan_p99_us=1583.29 scan_max_us=59856 rss_bytes=69885952 disk_bytes=77827277 flush_count=44 compaction_count=5 obsolete_sstables=0 wal_bytes=926541 visible_version=43842 commits=43779 wal_syncs=12897 syncs_per_second=1608.96 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=527.125 write_p95_us=1371.04 write_p99_us=5729.21 initial_points=1000003 write_start_timestamp=62687 scanned_points=210478066 historical_read_points=62049266 current_rss_bytes=31145984 peak_rss_bytes=69885952\n"
+    }
+  ]
+}

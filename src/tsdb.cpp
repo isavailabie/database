@@ -668,7 +668,8 @@ private:
 class QueryReader {
 public:
     QueryReader(std::shared_ptr<QueryFile> file, uint64_t offset, uint64_t end)
-        : file_(std::move(file)), offset_(offset), end_(end) {}
+        : file_(std::move(file)), offset_(offset), end_(end),
+          buffer_(static_cast<size_t>(std::min<uint64_t>(8192, end - offset))) {}
 
     QueryReader(const QueryReader&) = delete;
     QueryReader& operator=(const QueryReader&) = delete;
@@ -762,7 +763,9 @@ private:
     uint64_t end_;
     size_t position_{0};
     size_t size_{0};
-    std::array<char, 8 * 1024> buffer_;
+    // A reader is confined to one indexed series chunk. Short chunks cannot
+    // use a full 8 KiB buffer; allocating one per source amplifies fan-out RSS.
+    std::vector<char> buffer_;
 };
 
 // 每个输入 SST 只持有固定缓冲和当前点；跨 series 复用文件描述符。
@@ -2822,7 +2825,12 @@ Status Engine::WriteBatch(const std::vector<DataPoint>& points,
 }
 
 Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
-                    int64_t end, std::unique_ptr<Cursor>* cursor) const try {
+                    int64_t end, std::unique_ptr<Cursor>* cursor) const {
+    return ScanImpl(series_ids, start, end, false, cursor);
+}
+
+Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
+                        int64_t end, bool series_major, std::unique_ptr<Cursor>* cursor) const try {
     if (!cursor) return Status::Error("cursor output is null");
     if (start > end) return Status::Error("start must not exceed end");
     // 查询打开/首条解码失败也必须归还 view 和 gate；获取顺序保持不变。
@@ -2960,7 +2968,10 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
     // One descriptor per SST per Scan, shared by all selected series. Each
     // QueryReader keeps its own byte range and buffer; pread is positionless.
     std::unordered_map<const SstableMetadata*, std::shared_ptr<QueryFile>> query_files;
-    std::set<uint64_t> unique_series(series_ids.begin(), series_ids.end());
+    auto unique_series = series_ids;
+    if (!std::is_sorted(unique_series.begin(), unique_series.end()))
+        std::sort(unique_series.begin(), unique_series.end());
+    unique_series.erase(std::unique(unique_series.begin(), unique_series.end()), unique_series.end());
     // The same series may live in the active MemTable and in one or more
     // frozen (flushing) MemTables, so emit one source per generation. The
     // k-way merge below orders them by (timestamp, series_id) and picks the
@@ -2983,14 +2994,24 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
         source->max_timestamp = (*memtable)[mem_end - 1].point.timestamp_ms;
         state->sources.push_back(std::move(source));
     };
+    const int64_t effective_start = std::max(start, view.cutoff);
+    // Pay one pass over file metadata rather than one pass for every selected id.
+    // Keep tiny lookups allocation-free and retain the lease for every file.
+    std::vector<decltype(view.sstables)> by_shard;
+    if (unique_series.size() > 8 && !view.sstables.empty()) {
+        by_shard.resize(view.shards.size());
+        for (const auto& table : view.sstables)
+            if (table->max_timestamp >= effective_start && table->min_timestamp < end)
+                by_shard[table->shard_id].push_back(table);
+    }
     for (const auto series_id : unique_series) {
         const size_t shard_id = impl_->ShardFor(series_id);
         add_memtable_source(view.shards[shard_id], series_id);
         for (const auto& frozen : view.immutables) {
             add_memtable_source(frozen[shard_id], series_id);
         }
-        const int64_t effective_start = std::max(start, view.cutoff);
-        for (const auto& sstable : view.sstables) {
+        const auto& files = by_shard.empty() ? view.sstables : by_shard[shard_id];
+        for (const auto& sstable : files) {
             if (effective_start >= end) break;
             if (sstable->shard_id != shard_id) continue;
             const auto entry_it = sstable->series.find(series_id);
@@ -3164,12 +3185,12 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
                 heap_ptr->pop();
             }
         }
-    } else {
+    } else if (!series_major) {
         for (size_t i = 0; i < state->sources.size(); ++i) advance(i);
     }
 
     return std::make_unique<Cursor>(
-        [state, heap_ptr, advance, first_items = std::move(first_items),
+        [state, heap_ptr, advance, series_major, first_items = std::move(first_items),
          source_index = size_t{0}]() mutable
             -> std::optional<DataPoint> {
             if (state->single_series_disjoint) {
@@ -3192,6 +3213,13 @@ Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
                                      best.value};
                 }
                 return std::nullopt;
+            }
+            // Sources were appended in series order. One snapshot and one scan
+            // permit suffice; overlapping generations still use normal MVCC merge.
+            while (series_major && heap_ptr->empty() && source_index < state->sources.size()) {
+                const auto id = state->sources[source_index]->series_id;
+                do { advance(source_index++); } while (source_index < state->sources.size() &&
+                    state->sources[source_index]->series_id == id);
             }
             if (heap_ptr->empty()) return std::nullopt;
             Item best = heap_ptr->top();
@@ -3233,8 +3261,14 @@ Status Engine::Aggregate(const std::vector<uint64_t>& series_ids, int64_t start,
         operation != AggregateOp::Avg) return Status::Error("invalid aggregate operation");
     if (window_ms <= 0) return Status::Error("window_ms must be positive");
     if (start > end) return Status::Error("start must not exceed end");
+    // Only reorder results when the worst-case output fits the normal in-memory
+    // budget. Divide before comparing to avoid overflow even for extreme ranges.
+    constexpr size_t kMemoryRows = 16384;
+    const Int128 windows = (static_cast<Int128>(end) - start + window_ms - 1) / window_ms;
+    const bool series_major = series_ids.size() > 1 && windows > 0 &&
+        windows <= kMemoryRows / series_ids.size();
     std::unique_ptr<Cursor> scan;
-    auto status = Scan(series_ids, start, end, &scan);
+    auto status = ScanImpl(series_ids, start, end, series_major, &scan);
     if (!status.ok) return status;
     struct Bucket {
         uint64_t count{0};
@@ -3254,7 +3288,7 @@ Status Engine::Aggregate(const std::vector<uint64_t>& series_ids, int64_t start,
     };
     std::shared_ptr<Spool> spool;
     const auto append_result = [&](const AggregateResult& result) {
-        if (!spool && results.size() < 16384) {
+        if (!spool && results.size() < kMemoryRows) {
             results.push_back(result); return;
         }
         if (!spool) {
@@ -3280,12 +3314,9 @@ Status Engine::Aggregate(const std::vector<uint64_t>& series_ids, int64_t start,
         if (std::fwrite(&result, sizeof(result), 1, spool->file) != 1)
             throw std::runtime_error("aggregate spool write failed");
     };
-    int64_t current_start = 0;
+    int64_t current_start = 0, bucket_end = 0;
     bool have_window = false;
     auto emit = [&]() {
-        const Int128 wide_end = static_cast<Int128>(current_start) + window_ms;
-        const int64_t bucket_end = wide_end > static_cast<Int128>(end)
-            ? end : static_cast<int64_t>(wide_end);
         for (const auto& [id, state] : buckets) {
             double value = 0;
             if (operation == AggregateOp::Count) value = static_cast<double>(state.count);
@@ -3298,22 +3329,28 @@ Status Engine::Aggregate(const std::vector<uint64_t>& series_ids, int64_t start,
         buckets.clear();
     };
     while (auto point = scan->NextPoint()) {
-        const Int128 offset = static_cast<Int128>(point->timestamp_ms) - start;
-        Int128 quotient = offset / window_ms;
-        if (offset < 0 && offset % window_ms != 0) --quotient;
-        const Int128 wide_start = static_cast<Int128>(start) + quotient * window_ms;
-        if (wide_start < static_cast<Int128>(std::numeric_limits<int64_t>::min()) ||
-            wide_start > static_cast<Int128>(std::numeric_limits<int64_t>::max()))
-            return Status::Error("aggregate bucket range overflow");
-        const auto bucket_start = static_cast<int64_t>(wide_start);
-        if (have_window && bucket_start != current_start) emit();
-        current_start = bucket_start; have_window = true;
+        const auto ts = point->timestamp_ms;
+        if (!have_window || ts < current_start || ts >= bucket_end) {
+            if (have_window) emit();
+            // Scan already enforces start <= ts < end. Subtract the unsigned
+            // distance remainder; the result lies between start and ts.
+            const uint64_t distance = uint64_t(ts) - uint64_t(start);
+            current_start = ts - static_cast<int64_t>(distance % uint64_t(window_ms));
+            bucket_end = static_cast<int64_t>(std::min<Int128>(end,
+                static_cast<Int128>(current_start) + window_ms));
+            have_window = true;
+        }
         auto& state = buckets[point->series_id];
         ++state.count; state.sum += point->value;
         state.min = std::min(state.min, point->value);
         state.max = std::max(state.max, point->value);
     }
     if (have_window) emit();
+    if (series_major) {
+        std::sort(results.begin(), results.end(), [](const auto& a, const auto& b) {
+            return std::tie(a.bucket_start, a.series_id) < std::tie(b.bucket_start, b.series_id);
+        });
+    }
     if (spool) {
         // Complete all input validation and buffered writes before publishing.
         if (std::fflush(spool->file) != 0 || std::fseek(spool->file, 0, SEEK_SET) != 0)

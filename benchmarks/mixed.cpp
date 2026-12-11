@@ -32,6 +32,9 @@ struct Args {
     size_t expire_interval{0};
     size_t writers{4};
     size_t readers{16};
+    // Optional diagnostic: fixed request count per reader per second against
+    // immutable seed timestamps. Zero retains the original saturation workload.
+    size_t reads_per_second_per_reader{0};
     uint64_t series_per_writer{100};
     uint64_t series{10000};
     uint64_t expected_points{0};
@@ -60,6 +63,7 @@ Args ParseArgs(int argc, char** argv) {
         if (flag == "--expire-interval") args.expire_interval = Unsigned(value(&index));
         else if (flag == "--writers") args.writers = Unsigned(value(&index));
         else if (flag == "--readers") args.readers = Unsigned(value(&index));
+        else if (flag == "--history-reads-per-sec") args.reads_per_second_per_reader = Unsigned(value(&index));
         else if (flag == "--series-per-writer") args.series_per_writer = Unsigned(value(&index));
         else if (flag == "--series") args.series = Unsigned(value(&index));
         else if (flag == "--expected-points") args.expected_points = Unsigned(value(&index));
@@ -89,6 +93,9 @@ Args ParseArgs(int argc, char** argv) {
         args.series > std::numeric_limits<uint64_t>::max() - 1000 ||
         args.writers > (std::numeric_limits<uint64_t>::max() - 1000) / args.series_per_writer)
         throw std::invalid_argument("参数超出可表示范围");
+    if (args.reads_per_second_per_reader && (!args.keep || args.expire_interval ||
+        args.reads_per_second_per_reader > 1000000 || args.readers > 1024 || args.seconds > 86400))
+        throw std::invalid_argument("paced history reads require --keep, no expiration, <=1M/s per reader, <=1024 readers, <=1 day");
     if (args.expected_points && !args.keep)
         throw std::invalid_argument("--expected-points 需要 --keep");
     if (!args.csv.empty() && args.csv == args.sample_csv)
@@ -236,6 +243,8 @@ int Run(const Args& args) {
     std::atomic<uint64_t> expire_errors{0};
     std::atomic<uint64_t> written{0}, scans{0}, scan_errors{0}, write_errors{0};
     std::atomic<uint64_t> scanned_points{0}, historical_read_points{0};
+    // Paced readers finish their whole schedule; the deadline stops only writers.
+    size_t paced_readers_done = 0;
     std::mutex stop_mutex;
     std::condition_variable stop_cv;
     const auto request_stop = [&] {
@@ -311,12 +320,26 @@ int Run(const Args& args) {
                 auto& samples = latencies_us[reader_id];
                 bench::LatencyReservoir reservoir(reader_id + 100);
                 uint64_t turn = reader_id;
+                const auto rate = args.reads_per_second_per_reader;
+                uint64_t issued = 0;
                 while (!stop.load(std::memory_order_relaxed)) {
+                    auto scheduled = started;
+                    if (rate) {
+                        if (issued >= args.seconds * rate) break;
+                        // Distinct phases prevent all readers firing on the same tick.
+                        const auto tick = std::chrono::seconds(issued / rate) + std::chrono::nanoseconds(
+                            (issued % rate * 1000000000ULL + reader_id * 1000000000ULL / args.readers) / rate);
+                        scheduled += std::chrono::duration_cast<bench::Clock::duration>(tick);
+                        std::this_thread::sleep_until(scheduled);
+                        if (stop.load(std::memory_order_relaxed)) break;
+                        ++issued;
+                    }
                     const uint64_t series_id = query_series[turn++ % query_series.size()];
                     std::unique_ptr<tsdb::Cursor> cursor;
-                    const auto scan_started = bench::Clock::now();
+                    // In paced mode count scheduling delays/backlog in latency, not just service time.
+                    const auto scan_started = rate ? scheduled : bench::Clock::now();
                     const auto scan_status = engine->Scan({series_id}, std::numeric_limits<int64_t>::min(),
-                                                          std::numeric_limits<int64_t>::max(), &cursor);
+                                                     rate ? write_start : std::numeric_limits<int64_t>::max(), &cursor);
                     if (!scan_status.ok || !cursor) throw std::runtime_error(scan_status.message);
                     uint64_t points = 0, historical = 0;
                     while (const auto point = cursor->NextPoint()) {
@@ -329,6 +352,10 @@ int Run(const Args& args) {
                     historical_read_points.fetch_add(historical, std::memory_order_relaxed);
                     scans.fetch_add(1, std::memory_order_relaxed);
                 }
+                if (rate) {
+                    { std::lock_guard lock(stop_mutex); ++paced_readers_done; }
+                    stop_cv.notify_all();
+                }
             } catch (const std::exception& error) {
                 std::cerr << "scan: " << error.what() << '\n';
                 scan_errors.fetch_add(1);
@@ -339,6 +366,12 @@ int Run(const Args& args) {
     {
         std::unique_lock lock(stop_mutex);
         stop_cv.wait_for(lock, std::chrono::seconds(args.seconds), [&] { return stop.load(); });
+        // A backlog is recorded as latency; a reader that is still behind after
+        // the grace period aborts the run instead of silently dropping requests.
+        if (args.reads_per_second_per_reader &&
+            !stop_cv.wait_for(lock, std::chrono::seconds(120), [&] {
+                return stop.load() || paced_readers_done == args.readers; }))
+            std::cerr << "paced readers missed the 120 s grace period\n";
     }
     request_stop();
     for (auto& thread : threads) thread.join();
@@ -347,6 +380,11 @@ int Run(const Args& args) {
     if ((args.expire_interval && (!expire_calls || expire_errors.load())) || !sampler.ok() || write_errors.load() || scan_errors.load() || !written.load() || !scans.load() ||
         (args.keep && !historical_read_points.load()))
         throw std::runtime_error("混合负载失败或未读取已有数据");
+    const uint64_t scheduled_scans = args.seconds * args.reads_per_second_per_reader * args.readers;
+    if (args.reads_per_second_per_reader && (scans.load() != scheduled_scans ||
+        scanned_points.load() != historical_read_points.load()))
+        throw std::runtime_error("paced read load not met: completed=" + std::to_string(scans.load()) +
+            " scheduled=" + std::to_string(scheduled_scans));
     uint64_t verified_final_points = 0;
     if (args.expire_interval) {
         for (const auto id : query_series) {
@@ -386,6 +424,9 @@ int Run(const Args& args) {
     const double scan_throughput = static_cast<double>(scan_count) / elapsed;
     const auto commits = stats.visible_version - initial_stats.visible_version;
 
+    if (args.reads_per_second_per_reader)
+        std::cout << "history_reads_per_sec_per_reader=" << args.reads_per_second_per_reader
+                  << " scheduled_scans=" << scheduled_scans << " latency_from_scheduled=1 ";
     std::cout << "expire_calls=" << expire_calls << " expire_errors=" << expire_errors.load()
               << " expired_points=" << expired_points << " final_cutoff=" << final_cutoff
               << " verified_final_points=" << verified_final_points << " seconds=" << elapsed << " unlocked_flush=0"

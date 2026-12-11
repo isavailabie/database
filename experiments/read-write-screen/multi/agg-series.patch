@@ -1,0 +1,48 @@
+--- a/src/tsdb.cpp
++++ b/src/tsdb.cpp
+@@ -949,6 +949,7 @@
+     uint64_t projected_points{};
+ };
+ 
++static thread_local const ReadView* aggregate_snapshot=nullptr;
+ struct PendingWrite {
+     std::vector<DataPoint> points;
+     // Summarized once on the caller side and consumed after durable commit.
+@@ -2868,7 +2869,10 @@
+     std::unique_lock lock(impl_->mutex);
+     if (impl_->closed || impl_->closing) return Status::Error("engine is closed");
+     if (!impl_->storage_error.ok) return impl_->storage_error;
+-    lease->view = impl_->ViewLocked();
++    if(aggregate_snapshot) {
++        lease->view=*aggregate_snapshot;
++        for(auto& t:lease->view.sstables) ++t->refs;
++    } else lease->view = impl_->ViewLocked();
+     const auto& view = lease->view;
+     ++impl_->active_read_views;
+     lease->active_view = true;
+@@ -3233,6 +3237,25 @@
+         operation != AggregateOp::Avg) return Status::Error("invalid aggregate operation");
+     if (window_ms <= 0) return Status::Error("window_ms must be positive");
+     if (start > end) return Status::Error("start must not exceed end");
++    if (!aggregate_snapshot && series_ids.size()>1 && (static_cast<Int128>(end)-start+window_ms-1)/window_ms * series_ids.size() <= 131072) {
++        ReadView pinned;
++        { std::lock_guard g(impl_->mutex); pinned=impl_->ViewLocked(); }
++        struct Guard { Impl* impl; ReadView& view; ~Guard() {
++            aggregate_snapshot=nullptr; std::lock_guard g(impl->mutex);
++            for(auto& t:view.sstables) --t->refs;
++        }} guard{impl_.get(),pinned};
++        aggregate_snapshot=&pinned;
++        std::vector<AggregateResult> results;
++        for(auto id:std::set<uint64_t>(series_ids.begin(),series_ids.end())) {
++            std::unique_ptr<Cursor> child;
++            auto st=Aggregate({id},start,end,window_ms,operation,&child);
++            if(!st.ok) return st;
++            while(auto row=child->NextAggregate()) results.push_back(*row);
++        }
++        std::sort(results.begin(),results.end(),[](auto& a,auto& b){
++            return std::tie(a.bucket_start,a.series_id)<std::tie(b.bucket_start,b.series_id);});
++        *cursor=std::make_unique<Cursor>(std::move(results));return Status::Ok();
++    }
+     std::unique_ptr<Cursor> scan;
+     auto status = Scan(series_ids, start, end, &scan);
+     if (!status.ok) return status;

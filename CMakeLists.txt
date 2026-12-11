@@ -124,6 +124,9 @@ if(Python3_Interpreter_FOUND)
     PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
 endif()
 
+add_executable(tsdb_read_shapes benchmarks/read_shapes.cpp)
+target_link_libraries(tsdb_read_shapes PRIVATE tsdb)
+
 add_executable(tsdb_bulk_bench benchmarks/bulk_probe.cpp)
 target_link_libraries(tsdb_bulk_bench PRIVATE tsdb)
 add_executable(tsdb_capacity_checksum_audit benchmarks/capacity_audit_checksum.cpp)

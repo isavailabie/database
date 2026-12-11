@@ -1,0 +1,380 @@
+{
+  "status": "pass",
+  "platform": "Linux-7.0.14-linuxkit-aarch64-with-glibc2.35",
+  "cpu": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "params": {
+    "baseline": "/lab/baseline",
+    "candidate": "/lab/v2",
+    "baseline_gate": "/src/benchmark/official/results/standard-fa40f14.json",
+    "candidate_gate": "/src/benchmark/official/results/read-buffer-fa40f14.json",
+    "output": "/evidence/linux-hot-45s",
+    "scratch": "/lab/dbs",
+    "rounds": 3,
+    "points": 1000003,
+    "batches": [
+      16000,
+      32000,
+      100000
+    ],
+    "samples": 3,
+    "mixed_seconds": 45,
+    "hot_recheck": true
+  },
+  "gates": [
+    {
+      "path": "/src/benchmark/official/results/standard-fa40f14.json",
+      "sha256": "b3c9ea2fc1f53f870784417b4a9dfaea6197e60f3835cf054a465b0437093d79",
+      "summary": {
+        "overall_passed": true,
+        "total_cases": 21,
+        "passed_cases": 21,
+        "failed_cases": 0,
+        "elapsed_sec": 45.036,
+        "sandbox_mode": "proc_monitor",
+        "memory_limit_mib": 512,
+        "cpu_limit_cores": 4,
+        "profile": "standard",
+        "seed": 20261210
+      }
+    },
+    {
+      "path": "/src/benchmark/official/results/read-buffer-fa40f14.json",
+      "sha256": "0594d994702a52b53468e5ef49c932d3a72047816954bc7e6c3922a98e69fd67",
+      "summary": {
+        "overall_passed": true,
+        "total_cases": 21,
+        "passed_cases": 21,
+        "failed_cases": 0,
+        "elapsed_sec": 19.001,
+        "sandbox_mode": "proc_monitor",
+        "memory_limit_mib": 512,
+        "cpu_limit_cores": 4,
+        "profile": "standard",
+        "seed": 20261210
+      }
+    }
+  ],
+  "hashes": {
+    "baseline": {
+      "tsdb_bulk_bench": "ac8d469395393488946bbb98bed3494dfb1b28411faacb8ddeed0c036c4e5de9",
+      "tsdb_read_shapes": "21a9bbd5ab8bcfa4002c71d77552733307bf48b447dbf92fcc0a8a34fa568c76",
+      "tsdb_aggregate_bench": "56b566a2283616994d605c5d688e64129a623cdbb615bcf46b131c0648df5db9",
+      "tsdb_mixed_bench": "c9050ee4e0efb5e57bdfe16db0ff26febddc0d17a0653b555f6db551e5b99f4e",
+      "tsdb_bench": "3a39cc11a458ea5cbad2ab494fb3722b933b7894271dba4e2ccb0a7e8d6a116e"
+    },
+    "candidate": {
+      "tsdb_bulk_bench": "ec3edee66c5e53ff9b89db3cca28bd9da5b4c9aa5863955068a9b3058f56a7f3",
+      "tsdb_read_shapes": "7d04be7b5f0fe0d87f2b5ef9bde889dad7f87766ca4211025ade77cd13d158c9",
+      "tsdb_aggregate_bench": "eb9f960a46152e76fb90a1c175fc016e534d1dc5a751a277b9a88e738aed2429",
+      "tsdb_mixed_bench": "5ff47afc9ecf30f7f7baba0a76d99bc49754f726871acbb9bd0b106a73cd9dae",
+      "tsdb_bench": "dc3089faa7e4466547393ef68d085c34a188aad5b6341dfc4875056774d1af1b"
+    }
+  },
+  "runs": [
+    {
+      "version": "baseline",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmph2vpp38x/db",
+        "--hot-series",
+        "8",
+        "--hot-fraction",
+        "0.5"
+      ],
+      "case": "seed",
+      "round": 1,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=8 batch_points=16000 unlocked_flush=1 seconds=1.36151 throughput=734482 write_seconds=0.109345 write_throughput=9.14543e+06 drain_seconds=1.25216 drain_compact_seconds=0 rss_bytes=34488320 disk_bytes=12435024 sstables=12 series_index_entries=30023 page_index_entries=33912 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12434576 recovery_seconds=0.0885917 flush_count=4 flush_ms=44.1398 flush_lock_ms=11.3513 flush_write_ms=29.1851 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=25.4385 wal_bytes_written=11436664 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1365.71 write_p95_us=3436.17 write_p99_us=4875.46\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_mixed_bench",
+        "45",
+        "--path",
+        "/lab/dbs/tmph2vpp38x/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003",
+        "--hot"
+      ],
+      "case": "mixed",
+      "round": 1,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=45.0696 unlocked_flush=0 writers=4 readers=16 series_per_writer=2 written=11218800 write_throughput=248922 scans=5289286 scan_throughput=117358 scan_errors=0 scan_p50_us=3.5 scan_p95_us=370.667 scan_p99_us=1234.71 scan_max_us=246472 rss_bytes=130428928 disk_bytes=187447200 flush_count=112 compaction_count=15 obsolete_sstables=0 wal_bytes=1092329 visible_version=112251 commits=112188 wal_syncs=34299 syncs_per_second=761.024 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=614.375 write_p95_us=6786.83 write_p99_us=14109.1 initial_points=1000003 write_start_timestamp=62687 scanned_points=4471435006 historical_read_points=526880456 current_rss_bytes=37744640 peak_rss_bytes=130428928\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/v2/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmp94ket6vo/db",
+        "--hot-series",
+        "8",
+        "--hot-fraction",
+        "0.5"
+      ],
+      "case": "seed",
+      "round": 1,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=8 batch_points=16000 unlocked_flush=1 seconds=1.37027 throughput=729783 write_seconds=0.11042 write_throughput=9.05638e+06 drain_seconds=1.25985 drain_compact_seconds=0 rss_bytes=36155392 disk_bytes=12435024 sstables=12 series_index_entries=30023 page_index_entries=33914 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12434576 recovery_seconds=0.0891633 flush_count=4 flush_ms=43.0335 flush_lock_ms=10.742 flush_write_ms=27.8281 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=26.8907 wal_bytes_written=11436664 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1469.79 write_p95_us=2647.88 write_p99_us=5110.29\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/v2/tsdb_mixed_bench",
+        "45",
+        "--path",
+        "/lab/dbs/tmp94ket6vo/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003",
+        "--hot"
+      ],
+      "case": "mixed",
+      "round": 1,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=45.0668 unlocked_flush=0 writers=4 readers=16 series_per_writer=2 written=10804000 write_throughput=239733 scans=4963921 scan_throughput=110146 scan_errors=0 scan_p50_us=3.625 scan_p95_us=409.209 scan_p99_us=1420.88 scan_max_us=269578 rss_bytes=130252800 disk_bytes=180635666 flush_count=108 compaction_count=14 obsolete_sstables=0 wal_bytes=917182 visible_version=108103 commits=108040 wal_syncs=33064 syncs_per_second=733.667 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=666 write_p95_us=6851.38 write_p99_us=14419.4 initial_points=1000003 write_start_timestamp=62687 scanned_points=4130333569 historical_read_points=494812669 current_rss_bytes=44728320 peak_rss_bytes=130252800\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/v2/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmp3x0utfxh/db",
+        "--hot-series",
+        "8",
+        "--hot-fraction",
+        "0.5"
+      ],
+      "case": "seed",
+      "round": 2,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=8 batch_points=16000 unlocked_flush=1 seconds=1.35888 throughput=735904 write_seconds=0.113715 write_throughput=8.79392e+06 drain_seconds=1.24516 drain_compact_seconds=0 rss_bytes=34828288 disk_bytes=12435023 sstables=12 series_index_entries=30023 page_index_entries=33914 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12434576 recovery_seconds=0.0890028 flush_count=4 flush_ms=42.8372 flush_lock_ms=9.37488 flush_write_ms=29.292 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=28.1807 wal_bytes_written=11436664 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1506.88 write_p95_us=2667.83 write_p99_us=3909.33\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/v2/tsdb_mixed_bench",
+        "45",
+        "--path",
+        "/lab/dbs/tmp3x0utfxh/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003",
+        "--hot"
+      ],
+      "case": "mixed",
+      "round": 2,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=45.0737 unlocked_flush=0 writers=4 readers=16 series_per_writer=2 written=10708100 write_throughput=237569 scans=4949205 scan_throughput=109803 scan_errors=0 scan_p50_us=3.791 scan_p95_us=400.042 scan_p99_us=1343.83 scan_max_us=242073 rss_bytes=125616128 disk_bytes=179344463 flush_count=107 compaction_count=14 obsolete_sstables=0 wal_bytes=1160516 visible_version=107144 commits=107081 wal_syncs=32733 syncs_per_second=726.211 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=672.417 write_p95_us=6937.58 write_p99_us=14704.2 initial_points=1000003 write_start_timestamp=62687 scanned_points=4070258262 historical_read_points=493015312 current_rss_bytes=41070592 peak_rss_bytes=125616128\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmp4kqs5ckq/db",
+        "--hot-series",
+        "8",
+        "--hot-fraction",
+        "0.5"
+      ],
+      "case": "seed",
+      "round": 2,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=8 batch_points=16000 unlocked_flush=1 seconds=1.36731 throughput=731364 write_seconds=0.11479 write_throughput=8.71159e+06 drain_seconds=1.25252 drain_compact_seconds=0 rss_bytes=34430976 disk_bytes=12435024 sstables=12 series_index_entries=30023 page_index_entries=33912 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12434576 recovery_seconds=0.0915545 flush_count=4 flush_ms=41.6717 flush_lock_ms=9.27529 flush_write_ms=28.6634 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=29.9112 wal_bytes_written=11436664 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1481.58 write_p95_us=3123.71 write_p99_us=3871.71\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_mixed_bench",
+        "45",
+        "--path",
+        "/lab/dbs/tmp4kqs5ckq/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003",
+        "--hot"
+      ],
+      "case": "mixed",
+      "round": 2,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=45.0647 unlocked_flush=0 writers=4 readers=16 series_per_writer=2 written=11163600 write_throughput=247724 scans=4693582 scan_throughput=104152 scan_errors=0 scan_p50_us=3.958 scan_p95_us=437.125 scan_p99_us=1423.08 scan_max_us=272845 rss_bytes=130035712 disk_bytes=185820628 flush_count=112 compaction_count=15 obsolete_sstables=0 wal_bytes=348957 visible_version=111699 commits=111636 wal_syncs=33982 syncs_per_second=754.072 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=665.125 write_p95_us=6531.17 write_p99_us=13858 initial_points=1000003 write_start_timestamp=62687 scanned_points=3950395661 historical_read_points=467368361 current_rss_bytes=87023616 peak_rss_bytes=130035712\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmp9axamj27/db",
+        "--hot-series",
+        "8",
+        "--hot-fraction",
+        "0.5"
+      ],
+      "case": "seed",
+      "round": 3,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=8 batch_points=16000 unlocked_flush=1 seconds=1.37716 throughput=726135 write_seconds=0.125707 write_throughput=7.95505e+06 drain_seconds=1.25145 drain_compact_seconds=0 rss_bytes=34848768 disk_bytes=12435022 sstables=12 series_index_entries=30023 page_index_entries=33914 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12434576 recovery_seconds=0.0890769 flush_count=4 flush_ms=47.6004 flush_lock_ms=10.0771 flush_write_ms=33.7839 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=33.2355 wal_bytes_written=11436664 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1560.88 write_p95_us=4032.54 write_p99_us=5513.67\n"
+    },
+    {
+      "version": "baseline",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/baseline/tsdb_mixed_bench",
+        "45",
+        "--path",
+        "/lab/dbs/tmp9axamj27/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003",
+        "--hot"
+      ],
+      "case": "mixed",
+      "round": 3,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=45.1055 unlocked_flush=0 writers=4 readers=16 series_per_writer=2 written=11857100 write_throughput=262875 scans=4445926 scan_throughput=98567.3 scan_errors=0 scan_p50_us=4 scan_p95_us=456.042 scan_p99_us=1402.29 scan_max_us=279763 rss_bytes=134504448 disk_bytes=196837745 flush_count=119 compaction_count=16 obsolete_sstables=0 wal_bytes=270074 visible_version=118634 commits=118571 wal_syncs=35863 syncs_per_second=795.092 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=631.875 write_p95_us=6165.38 write_p99_us=13696.7 initial_points=1000003 write_start_timestamp=62687 scanned_points=3880398057 historical_read_points=442683557 current_rss_bytes=57733120 peak_rss_bytes=134504448\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_bench",
+      "cmd": [
+        "/lab/v2/tsdb_bench",
+        "1000003",
+        "--series",
+        "10000",
+        "--batch-points",
+        "16000",
+        "--path",
+        "/lab/dbs/tmpmp6y02jh/db",
+        "--hot-series",
+        "8",
+        "--hot-fraction",
+        "0.5"
+      ],
+      "case": "seed",
+      "round": 3,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "points=1000003 series=10000 hot_series=8 batch_points=16000 unlocked_flush=1 seconds=1.39142 throughput=718691 write_seconds=0.120424 write_throughput=8.30399e+06 drain_seconds=1.271 drain_compact_seconds=0 rss_bytes=33628160 disk_bytes=12435024 sstables=12 series_index_entries=30023 page_index_entries=33914 obsolete_sstables=0 memtable_bytes=0 sstable_bytes=12434576 recovery_seconds=0.0882437 flush_count=4 flush_ms=44.4543 flush_lock_ms=11.5101 flush_write_ms=29.4724 compaction_count=0 compaction_ms=0 wal_syncs=63 wal_sync_ms=23.9798 wal_bytes_written=11436664 wal_bytes_replayed=0 recovered_points=1000003 initial_points=0 write_p50_us=1359.38 write_p95_us=4015.38 write_p99_us=8273.12\n"
+    },
+    {
+      "version": "candidate",
+      "program": "tsdb_mixed_bench",
+      "cmd": [
+        "/lab/v2/tsdb_mixed_bench",
+        "45",
+        "--path",
+        "/lab/dbs/tmpmp6y02jh/db",
+        "--keep",
+        "--series",
+        "10000",
+        "--writers",
+        "4",
+        "--readers",
+        "16",
+        "--expected-points",
+        "1000003",
+        "--hot"
+      ],
+      "case": "mixed",
+      "round": 3,
+      "hot": true,
+      "seed_batch": 16000,
+      "exit": 0,
+      "output": "expire_calls=0 expire_errors=0 expired_points=0 final_cutoff=0 verified_final_points=0 seconds=45.1369 unlocked_flush=0 writers=4 readers=16 series_per_writer=2 written=11327400 write_throughput=250957 scans=4503549 scan_throughput=99775.4 scan_errors=0 scan_p50_us=4.667 scan_p95_us=456.084 scan_p99_us=1499.96 scan_max_us=350682 rss_bytes=130490368 disk_bytes=189160871 flush_count=113 compaction_count=15 obsolete_sstables=0 wal_bytes=1068263 visible_version=113337 commits=113274 wal_syncs=34429 syncs_per_second=762.769 points_per_commit=100 engine_threads=7 write_errors=0 write_p50_us=654.833 write_p95_us=6348.38 write_p99_us=13915.7 initial_points=1000003 write_start_timestamp=62687 scanned_points=3723818011 historical_read_points=448561861 current_rss_bytes=39366656 peak_rss_bytes=130490368\n"
+    }
+  ]
+}

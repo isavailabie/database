@@ -1,0 +1,52 @@
+--- a/src/tsdb.cpp
++++ b/src/tsdb.cpp
+@@ -2983,6 +2983,11 @@
+         source->max_timestamp = (*memtable)[mem_end - 1].point.timestamp_ms;
+         state->sources.push_back(std::move(source));
+     };
++    std::vector<std::vector<const SstableMetadata*>> candidates(view.shards.size());
++    if(unique_series.size()>8)
++        for(auto& table:view.sstables)
++            if(table->max_timestamp >= std::max(start,view.cutoff) && table->min_timestamp<end)
++                candidates[table->shard_id].push_back(table.get());
+     for (const auto series_id : unique_series) {
+         const size_t shard_id = impl_->ShardFor(series_id);
+         add_memtable_source(view.shards[shard_id], series_id);
+@@ -2990,20 +2995,20 @@
+             add_memtable_source(frozen[shard_id], series_id);
+         }
+         const int64_t effective_start = std::max(start, view.cutoff);
+-        for (const auto& sstable : view.sstables) {
+-            if (effective_start >= end) break;
+-            if (sstable->shard_id != shard_id) continue;
++        auto add_file = [&](const SstableMetadata* sstable) {
++            if (effective_start >= end) return;
++            if (sstable->shard_id != shard_id) return;
+             const auto entry_it = sstable->series.find(series_id);
+-            if (entry_it == sstable->series.end()) continue;
++            if (entry_it == sstable->series.end()) return;
+             const auto& entry = entry_it->second;
+             if (entry.max_timestamp < effective_start ||
+-                entry.min_timestamp >= end) continue;
++                entry.min_timestamp >= end) return;
+             auto source = std::make_shared<Source>();
+             source->series_id = series_id;
+             source->min_timestamp = std::max(entry.min_timestamp, effective_start);
+             source->max_timestamp = std::min(entry.max_timestamp, end - 1);
+             source->file_end = entry.offset + entry.byte_length;
+-            auto [file, inserted] = query_files.try_emplace(sstable.get());
++            auto [file, inserted] = query_files.try_emplace(sstable);
+             if (inserted) file->second = std::make_shared<QueryFile>(sstable->path);
+             source->file = std::make_unique<QueryReader>(
+                 file->second, entry.offset, source->file_end);
+@@ -3025,7 +3030,9 @@
+                 source->remaining = entry.point_count;
+             }
+             state->sources.push_back(std::move(source));
+-        }
++        }; 
++        if(unique_series.size()>8) for(auto t:candidates[shard_id]) add_file(t);
++        else for(auto& t:view.sstables) add_file(t.get());
+     }
+     if (unique_series.size() == 1 && start < end) {
+         // Disjoint ranges avoid keeping every source active in the k-way merge.

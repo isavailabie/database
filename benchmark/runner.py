@@ -41,7 +41,7 @@ CASES = {
     "perf_recover": dict(kind="recover"),
 }
 
-IGNORED = {".git", ".workbuddy", "build", "bench-results", "__pycache__", ".venv", "out"}
+IGNORED = {".git", ".workbuddy", "build", "bench-results", "__pycache__", ".venv", "out", "experiments", "doc"}
 
 METRIC_FIELDS = [
     "case", "phase", "points", "batch_points", "threads", "seconds", "repeat", "ops",
@@ -152,11 +152,11 @@ def variants(case, cfg, matrix, threads):
 
 
 def command_for(case, spec, binary, work, size, threads, seconds,
-                db=None, sample_interval=10.0):
+                db=None, sample_interval=10.0, batch_points=16000):
     db = db if db is not None else work / "db"
     if spec["kind"] == "ingest":
         cmd = [binary["bench"], size, "--series", 10000,
-               "--batch-points", 16000, "--path", db]
+               "--batch-points", batch_points, "--path", db]
         if spec["hot"]:
             cmd += ["--hot-series", 8, "--hot-fraction", 0.5]
         return cmd, 3600
@@ -169,7 +169,7 @@ def command_for(case, spec, binary, work, size, threads, seconds,
             cmd += ["--hot"]
         return cmd, seconds + 600
     # recover: write without Close, then measure the reopen
-    return [binary["bench"], size, "--batch-points", 16000,
+    return [binary["bench"], size, "--batch-points", batch_points,
             "--crash", "--path", db], 3600
 
 
@@ -231,20 +231,20 @@ def validate_result(case, result, size):
 
 
 def execute(case, spec, binary, work, log, size, threads, seconds, timeout,
-            ingest_db=None, sample_interval=10.0):
+            ingest_db=None, sample_interval=10.0, batch_points=16000):
     preload = None
     db = ingest_db if ingest_db is not None else work / "db"
     if spec["kind"] == "mixed" and ingest_db is None:
         ingest_case = "perf_ingest_hot" if spec["hot"] else "perf_ingest"
         cmd, limit = command_for(ingest_case, CASES[ingest_case], binary, work,
-                                 size, threads, seconds)
+                                 size, threads, seconds, batch_points=batch_points)
         preload = validate_result(ingest_case, run(cmd, work / "ingest.log",
                                   min(timeout, limit), cwd=work), size)
         if preload["status"] != "pass":
             return dict(preload, stage="preload")
     if spec["kind"] != "recover":
         cmd, limit = command_for(case, spec, binary, work, size, threads, seconds,
-                                 db=db, sample_interval=sample_interval)
+                                 db=db, sample_interval=sample_interval, batch_points=batch_points)
         result = run(cmd, log, min(timeout, limit), cwd=work)
         if spec["kind"] == "mixed":
             result.update(ingest_db=str(db), samples=str(work / "samples.csv"))
@@ -253,7 +253,7 @@ def execute(case, spec, binary, work, log, size, threads, seconds, timeout,
         return result
     # 先异常退出，再校验全部恢复数据，不能以空探针扫描冒充成功。
     crash_log = log.with_name("crash.log")
-    failure = run([binary["bench"], size, "--batch-points", 16000,
+    failure = run([binary["bench"], size, "--batch-points", batch_points,
                    "--crash", "--path", db],
                   crash_log, timeout, work)
     if failure["status"] != "pass":
@@ -311,6 +311,8 @@ def main():
     parser.add_argument("--points", type=int)
     parser.add_argument("--seconds", type=int)
     parser.add_argument("--repeat", type=int)
+    parser.add_argument("--batch-points", type=int, default=16000,
+                        help="import, preload and crash-request size; does not change service writes")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--matrix", action="store_true",
                         help="run N/10 and N, and 1 vs T writers for mixed")
@@ -330,6 +332,9 @@ def main():
     for key in ("points", "seconds", "repeat"):
         if cfg[key] <= 0:
             parser.error(f"--{key} 必须为正整数")
+    cfg["batch_points"] = args.batch_points
+    if args.batch_points <= 0:
+        parser.error("--batch-points must be positive")
     for key in ("threads", "timeout", "jobs"):
         if getattr(args, key) <= 0:
             parser.error(f"--{key} 必须为正整数")
@@ -411,7 +416,7 @@ def main():
                         result = execute(name, spec, binary, work, work / "run.log",
                                          size, threads, cfg["seconds"], args.timeout,
                                          ingest_db=Path(prior["db"]) if prior else None,
-                                         sample_interval=args.sample_interval)
+                                         sample_interval=args.sample_interval, batch_points=args.batch_points)
                         validate_result(name, result, size)
                     result.update(case=name, points=size, threads=threads,
                                   repeat=repeat + 1)

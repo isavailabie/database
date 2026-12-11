@@ -63,6 +63,17 @@ class BenchmarkRunnerTests(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--sample-interval") + 1], 0.25)
         self.assertEqual(cmd[cmd.index("--sample-csv") + 1], self.work / "samples.csv")
 
+    def test_batch_size_for_import_preload_and_crash_not_service(self):
+        commands = []
+        with patch.object(runner, "run", side_effect=self.fake_run(commands)):
+            for case in ("perf_ingest", "perf_mixed_hot", "perf_recover"):
+                runner.execute(case, runner.CASES[case], self.binary, self.work,
+                               self.work / "run.log", 100, 4, 1, 20, batch_points=32000)
+        writes = [c for c in commands if "--batch-points" in c]
+        self.assertEqual(len(writes), 3)
+        self.assertTrue(all(c[c.index("--batch-points")+1] == "32000" for c in writes))
+        self.assertNotIn("--batch-points", next(c for c in commands if "--writers" in c))
+
     def test_default_timeout_allows_mixed_cleanup_grace_period(self):
         timeouts = []
 

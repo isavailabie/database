@@ -1,0 +1,2 @@
+[ perf record: Woken up 14 times to write data ]
+[ perf record: Captured and wrote 3.384 MB prof/cand-2.data (36357 samples) ]

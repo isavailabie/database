@@ -1,0 +1,31 @@
+Test project /home/gp3/rw-lab-20261212/build-cand
+      Start  1: tsdb_tests
+ 1/13 Test  #1: tsdb_tests ...........................   Passed    3.73 sec
+      Start  2: tsdb_fault_test
+ 2/13 Test  #2: tsdb_fault_test ......................   Passed    3.25 sec
+      Start  3: tsdb_flush_crash_test
+ 3/13 Test  #3: tsdb_flush_crash_test ................   Passed    1.96 sec
+      Start  4: tsdb_flush_compaction_stress
+ 4/13 Test  #4: tsdb_flush_compaction_stress .........   Passed   12.87 sec
+      Start  5: benchmark_aggregate_smoke
+ 5/13 Test  #5: benchmark_aggregate_smoke ............   Passed    0.01 sec
+      Start  6: benchmark_recovery_wal_smoke
+ 6/13 Test  #6: benchmark_recovery_wal_smoke .........   Passed    0.01 sec
+      Start  7: benchmark_runner_tests
+ 7/13 Test  #7: benchmark_runner_tests ...............   Passed    0.13 sec
+      Start  8: benchmark_compare_tests
+ 8/13 Test  #8: benchmark_compare_tests ..............   Passed    0.30 sec
+      Start  9: benchmark_design_smoke
+ 9/13 Test  #9: benchmark_design_smoke ...............   Passed    0.17 sec
+      Start 10: benchmark_mixed_expiration_smoke
+10/13 Test #10: benchmark_mixed_expiration_smoke .....   Passed    4.33 sec
+      Start 11: benchmark_mixed_audit_smoke
+11/13 Test #11: benchmark_mixed_audit_smoke ..........   Passed   10.20 sec
+      Start 12: aggregate_spill_resources
+12/13 Test #12: aggregate_spill_resources ............   Passed    0.29 sec
+      Start 13: freeze_publish_expiration_boundary
+13/13 Test #13: freeze_publish_expiration_boundary ...   Passed    0.12 sec
+
+100% tests passed, 0 tests failed out of 13
+
+Total Test time (real) =  37.38 sec

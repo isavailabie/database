@@ -194,6 +194,9 @@ public:
     Status GetStats(EngineStats* stats) const;
 
 private:
+    // Only bounded-output Aggregate may consume a private series-major stream.
+    Status ScanImpl(const std::vector<uint64_t>& ids, int64_t start, int64_t end,
+                    bool series_major, std::unique_ptr<Cursor>* cursor) const;
     struct Impl;
     explicit Engine(std::shared_ptr<Impl> impl);
     Status FlushLocked(std::unique_lock<std::mutex>& lock, bool incremental = true);

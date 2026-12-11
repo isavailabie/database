@@ -1,0 +1,59 @@
+diff --git a/src/tsdb.cpp b/private/tmp/p2-overlap.pYBvWD/src/tsdb.cpp
+index db23496..d2d0ee2 100644
+--- a/src/tsdb.cpp
++++ b/private/tmp/p2-overlap.pYBvWD/src/tsdb.cpp
+@@ -1,3 +1,4 @@
++#include <future>
+ #include "tsdb.h"
+ 
+ #include <algorithm>
+@@ -1224,7 +1225,7 @@ struct Engine::Impl {
+     // Splits a committed group by shard, hands every fragment to that shard's
+     // worker and waits until all of them have been applied. Called with the
+     // global mutex held, so no flush or expire can interleave with a commit.
+-    void DispatchGroup(const std::vector<std::shared_ptr<PendingWrite>>& group) {
++    auto PrepareGroup(const std::vector<std::shared_ptr<PendingWrite>>& group) {
+         std::vector<std::shared_ptr<ShardFragment>> fragments(shards.size());
+         std::vector<size_t> fragment_sizes(shards.size(), 0);
+         for (const auto& request : group) {
+@@ -1242,8 +1243,14 @@ struct Engine::Impl {
+                 const size_t shard_id = ShardFor(point.series_id);
+                 fragments[shard_id]->points.push_back(
+                     VersionedPoint{point, request->version});
+-                memtable_bytes += sizeof(DataPoint) + sizeof(CommitVersion);
++
+             }
++        }
++        return fragments;
++    }
++    void DispatchGroup(const std::vector<std::shared_ptr<PendingWrite>>& group, std::vector<std::shared_ptr<ShardFragment>> fragments) {
++        for(const auto& request:group){
++            memtable_bytes += request->points.size()*(sizeof(DataPoint)+sizeof(CommitVersion));
+             for (const auto& [series_id, stats] : request->series_stats) {
+                 last_timestamps[series_id] = stats.last_timestamp;
+                 hot_series_points[series_id] += stats.points;
+@@ -2467,6 +2474,7 @@ Engine::Engine(std::shared_ptr<Impl> impl) : impl_(std::move(impl)) {
+                 group.push_back(std::move(request));
+             }
+ 
++            std::future<std::vector<std::shared_ptr<ShardFragment>>> prep;
+             bool ok = true;
+             for (const auto& request : group) {
+                 request->version = impl_->next_version++;
+@@ -2490,6 +2498,7 @@ Engine::Engine(std::shared_ptr<Impl> impl) : impl_(std::move(impl)) {
+                     const auto sync_started =
+                         std::chrono::steady_clock::now();
+                     FaultPoint("wal_before_sync");
++                    prep = std::async(std::launch::async,[&]{return impl_->PrepareGroup(group);});
+                     ok = SyncData(impl_->wal_fd);
+                     if (ok) FaultPoint("wal_after_sync");
+                     impl_->wal_sync_ns += static_cast<uint64_t>(
+@@ -2511,7 +2520,7 @@ Engine::Engine(std::shared_ptr<Impl> impl) : impl_(std::move(impl)) {
+             if (ok) {
+                 // Hand the batch to the shard workers and wait for every shard
+                 // to apply it; only then does the commit become visible.
+-                impl_->DispatchGroup(group);
++                impl_->DispatchGroup(group,prep.valid()?prep.get():impl_->PrepareGroup(group));
+                 impl_->visible_version = impl_->next_version - 1;
+                 for (const auto& request : group) {
+                     impl_->points_since_flush += request->points.size();

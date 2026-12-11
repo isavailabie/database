@@ -1,0 +1,25 @@
+[
+  {
+    "round": 1,
+    "version": "baseline",
+    "cmd": [
+      "/lab/paced-2345/baseline",
+      "30",
+      "--writers",
+      "4",
+      "--readers",
+      "16",
+      "--history-reads-per-sec",
+      "1000",
+      "--hot",
+      "--keep",
+      "--expected-points",
+      "1000003",
+      "--path",
+      "/lab/paced-2345/tmpdzpwdfk0/db"
+    ],
+    "sha256": "150708319b44e4c364d387d250cc1bb32b06d6376627db0b5be22fc109eaea44",
+    "code": 2,
+    "output": "open: WAL directory changed since last open\n"
+  }
+]
