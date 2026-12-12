@@ -127,6 +127,10 @@ endif()
 add_executable(tsdb_read_shapes benchmarks/read_shapes.cpp)
 target_link_libraries(tsdb_read_shapes PRIVATE tsdb)
 
+# Single-thread per-point decode cost of SST-resident single-series scans.
+add_executable(tsdb_decode_bench benchmarks/decode_scan.cpp)
+target_link_libraries(tsdb_decode_bench PRIVATE tsdb)
+
 add_executable(tsdb_bulk_bench benchmarks/bulk_probe.cpp)
 target_link_libraries(tsdb_bulk_bench PRIVATE tsdb)
 add_executable(tsdb_capacity_checksum_audit benchmarks/capacity_audit_checksum.cpp)

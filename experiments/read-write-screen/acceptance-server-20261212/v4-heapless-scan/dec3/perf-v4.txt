@@ -1,0 +1,6 @@
+# started on Sat Dec 12 10:18:21 2026
+
+1532622930,,cycles:u,568326531,100.00,,
+3373063809,,instructions:u,568326531,100.00,2.20,insn per cycle
+,,,,,0.08,stalled cycles per insn
+274552455,,stalled-cycles-backend:u,568326531,100.00,17.91,backend cycles idle

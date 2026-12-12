@@ -194,7 +194,10 @@ public:
     Status GetStats(EngineStats* stats) const;
 
 private:
-    // Only bounded-output Aggregate may consume a private series-major stream.
+    // kMulti=false is the original single/few-series scan path, unchanged.
+    // kMulti=true adds the file prefilter; only bounded-output Aggregate may
+    // request a private series-major stream from it.
+    template <bool kMulti>
     Status ScanImpl(const std::vector<uint64_t>& ids, int64_t start, int64_t end,
                     bool series_major, std::unique_ptr<Cursor>* cursor) const;
     struct Impl;

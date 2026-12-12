@@ -1,0 +1,74 @@
+==============================================================================
+ 时序数据库课程项目 —— 功能与正确性 Benchmark 评测系统
+==============================================================================
+ 被测执行器   : /home/gp3/rw-lab-20261212/off-v3/build/tsdb_worker
+ 评测档位     : standard (随机种子=20261210)
+ 资源限额     : CPU <= 4 核 | 内存 <= 512 MiB
+ 隔离模式     : proc_monitor (systemd-run 不可用（Failed to connect to bus: No medium found），将降级为 taskset + /proc 监控)
+ 运行套件数   : 13 / 13
+==============================================================================
+
+[S1] F1 基础数据写入与批次原子校验  (F1)
+------------------------------------------------------------------------------
+  [[32mPASS[0m] put_and_batch_monotonic_versions     (  0.03s | VmHWM=3.5MiB, Anon=0.2MiB)
+  [[32mPASS[0m] invalid_timestamp_and_atomic_rollback (  0.03s | VmHWM=3.4MiB, Anon=0.2MiB)
+
+[S2] F2 范围查询、流式迭代与快照隔离  (F2)
+------------------------------------------------------------------------------
+  [[32mPASS[0m] range_bounds_ordering_and_streaming  (  0.03s | VmHWM=3.4MiB, Anon=0.2MiB)
+  [[32mPASS[0m] scan_cursor_snapshot_isolation       (  0.03s | VmHWM=3.4MiB, Anon=0.2MiB)
+
+[S3] F3 固定时间窗口聚合  (F3)
+------------------------------------------------------------------------------
+  [[32mPASS[0m] all_five_ops_and_bucket_truncation   (  0.03s | VmHWM=3.6MiB, Anon=0.2MiB)
+  [[32mPASS[0m] aggregate_edge_cases_and_isolation   (  0.03s | VmHWM=3.4MiB, Anon=0.2MiB)
+
+[S4] F4 过期清理、边界持久化与游标隔离  (F4)
+------------------------------------------------------------------------------
+  [[32mPASS[0m] expire_visibility_idempotency_and_persistence (  0.05s | VmHWM=3.6MiB, Anon=0.2MiB)
+  [[32mPASS[0m] expire_active_cursor_isolation       (  0.03s | VmHWM=3.4MiB, Anon=0.2MiB)
+
+[S5] 多批量大小间隔混合与 1% 非法时间递增校验  (要求 0 & 要求 2)
+------------------------------------------------------------------------------
+  [[32mPASS[0m] mixed_batches_and_one_percent_invalid (  2.40s | VmHWM=6.0MiB, Anon=2.2MiB)
+
+[S6] F5 多写者/多读者/过期清理并发正确性与批量未提交隔离  (F1 & F5)
+------------------------------------------------------------------------------
+  [[32mPASS[0m] concurrent_4w_16r_no_expire          (  1.59s | VmHWM=5.7MiB, Anon=2.2MiB)
+  [[32mPASS[0m] concurrent_4w_16r_with_expire        (  1.81s | VmHWM=3.6MiB, Anon=0.2MiB)
+  [[32mPASS[0m] large_batch_uncommitted_invisibility (  0.60s | VmHWM=50.4MiB, Anon=43.0MiB)
+
+[S7] 大量未刷盘小批量关闭与崩溃恢复  (要求 3-(1))
+------------------------------------------------------------------------------
+  [[32mPASS[0m] many_small_batches_graceful_reopen   (  0.11s | VmHWM=4.0MiB, Anon=0.2MiB)
+  [[32mPASS[0m] many_small_batches_sigkill_recovery  (  0.18s | VmHWM=4.2MiB, Anon=0.4MiB)
+
+[S8] 大批量插入途中强制关闭回滚验证  (要求 3-(2))
+------------------------------------------------------------------------------
+  [[32mPASS[0m] mid_large_batch_sigkill_rollback     (  1.01s | VmHWM=224.3MiB, Anon=164.4MiB)
+
+[S9] 超内存上限超大批量防崩溃与正确性  (要求 1 & 要求 3-(3))
+------------------------------------------------------------------------------
+  [[32mPASS[0m] oversized_batch_no_crash             (  6.23s | VmHWM=3.6MiB, Anon=0.2MiB)
+
+[S10] 极端边界值、空批次与过期清空约束  (F1-F4 边界强化)
+------------------------------------------------------------------------------
+  [[32mPASS[0m] extreme_ids_timestamps_and_empty_batch (  0.05s | VmHWM=3.1MiB, Anon=0.2MiB)
+  [[32mPASS[0m] expire_clears_entire_series_and_retains_constraints (  0.05s | VmHWM=3.4MiB, Anon=0.2MiB)
+
+[S11] 万级时间序列（均匀与热点）正确性  (运行要求: >= 1 万条序列)
+------------------------------------------------------------------------------
+  [[32mPASS[0m] ten_thousand_series_uniform_and_hot  (  3.57s | VmHWM=17.9MiB, Anon=14.2MiB)
+
+[S12] 跨刷盘（Flush）与合并（Compaction）全生命周期一致性  (F1-F4 磁盘多层归并)
+------------------------------------------------------------------------------
+  [[32mPASS[0m] multi_flush_compaction_expire_and_reopen (  3.94s | VmHWM=24.1MiB, Anon=18.7MiB)
+
+[S13] 连续 50 次多阶段高频故障注入与崩溃恢复  (运行要求: >= 50 次故障注入)
+------------------------------------------------------------------------------
+  [[32mPASS[0m] fifty_rounds_crash_recovery          ( 23.02s | VmHWM=10.1MiB, Anon=6.2MiB)
+
+==============================================================================
+ 评测汇总: [32m全部通过[0m | 通过 21/21 | 失败 0 | 总耗时 44.81s
+==============================================================================
+ JSON 详细报告已写入: /home/gp3/rw-lab-20261212/v3res/official-v3.json

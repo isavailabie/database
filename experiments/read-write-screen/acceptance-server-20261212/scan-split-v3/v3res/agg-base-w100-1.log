@@ -1,0 +1,5 @@
+operation=count points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0506128 min_seconds=0.0505138 max_seconds=0.0513097 results_per_second=79031.4 rss_bytes=9728000 disk_bytes=6059403
+operation=sum points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0503573 min_seconds=0.0503096 max_seconds=0.0505475 results_per_second=79432.4 rss_bytes=9728000 disk_bytes=6059403
+operation=min points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.050223 min_seconds=0.0502068 max_seconds=0.0502605 results_per_second=79644.8 rss_bytes=9728000 disk_bytes=6059403
+operation=max points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0502805 min_seconds=0.0502694 max_seconds=0.0502854 results_per_second=79553.7 rss_bytes=9728000 disk_bytes=6059403
+operation=avg points=400000 series=100 window_ms=100 repeats=3 results_per_run=4000 median_seconds=0.0506081 min_seconds=0.0503491 max_seconds=0.0508533 results_per_second=79038.7 rss_bytes=9728000 disk_bytes=6059403

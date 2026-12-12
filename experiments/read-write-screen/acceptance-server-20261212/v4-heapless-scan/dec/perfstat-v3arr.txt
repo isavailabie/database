@@ -1,0 +1,15 @@
+# started on Sat Dec 12 10:08:59 2026
+
+
+ Performance counter stats for 'dec/decode-v3arr dec/db 250000 5':
+
+        2747101985      cycles:u                                                              
+        4809509201      instructions:u                   #    1.75  insn per cycle            
+           1665026      L1-dcache-load-misses:u                                               
+
+       0.998805311 seconds time elapsed
+
+       0.913755000 seconds user
+       0.074436000 seconds sys
+
+

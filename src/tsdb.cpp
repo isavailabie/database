@@ -669,7 +669,8 @@ class QueryReader {
 public:
     QueryReader(std::shared_ptr<QueryFile> file, uint64_t offset, uint64_t end)
         : file_(std::move(file)), offset_(offset), end_(end),
-          buffer_(static_cast<size_t>(std::min<uint64_t>(8192, end - offset))) {}
+          capacity_(static_cast<size_t>(std::min<uint64_t>(8192, end - offset))),
+          buffer_(new char[capacity_]) {}
 
     QueryReader(const QueryReader&) = delete;
     QueryReader& operator=(const QueryReader&) = delete;
@@ -689,7 +690,7 @@ public:
         // overflow checks and the refill path at buffer boundaries.
         if (size_ - position_ >= 10) {
             uint64_t value = 0;
-            const auto* bytes = reinterpret_cast<const unsigned char*>(buffer_.data() + position_);
+            const auto* bytes = reinterpret_cast<const unsigned char*>(buffer_.get() + position_);
             for (unsigned i = 0; i < 10; ++i) {
                 const uint8_t byte = bytes[i];
                 if (i == 9 && byte > 1) throw std::runtime_error("invalid SST query varint");
@@ -714,7 +715,7 @@ public:
     double ReadDouble() {
         double value;
         if (size_ - position_ >= sizeof(value)) {
-            std::memcpy(&value, buffer_.data() + position_, sizeof(value));
+            std::memcpy(&value, buffer_.get() + position_, sizeof(value));
             position_ += sizeof(value);
         } else {
             ReadBytes(&value, sizeof(value));
@@ -727,14 +728,47 @@ public:
         while (length != 0) {
             if (position_ == size_) Refill();
             const size_t count = std::min(length, size_ - position_);
-            std::memcpy(target, buffer_.data() + position_, count);
+            std::memcpy(target, buffer_.get() + position_, count);
             position_ += count;
             target += count;
             length -= count;
         }
     }
 
+    // One encoded record is series_id, zigzag timestamp, value and version:
+    // at most three 10-byte varints plus a double. When the whole record is
+    // buffered, decode it through a local pointer and publish the position
+    // once. Updating position_ per field forms a store/load chain whose cost
+    // depends on inlining; this keeps the hot loop independent of call-site
+    // code layout. Validation matches ReadUvarint exactly.
+    static constexpr size_t kMaxEncodedRecord = 10 + 10 + sizeof(double) + 10;
+    bool DecodeRecord(uint64_t* zigzag_timestamp, double* value, uint64_t* version) {
+        if (size_ - position_ < kMaxEncodedRecord) return false;
+        const auto* const begin =
+            reinterpret_cast<const unsigned char*>(buffer_.get() + position_);
+        const unsigned char* p = begin;
+        (void)DecodeVarint(&p);  // series_id is fixed by the validated index
+        *zigzag_timestamp = DecodeVarint(&p);
+        std::memcpy(value, p, sizeof(double));
+        p += sizeof(double);
+        *version = DecodeVarint(&p);
+        position_ += static_cast<size_t>(p - begin);
+        return true;
+    }
+
 private:
+    static uint64_t DecodeVarint(const unsigned char** cursor) {
+        const unsigned char* p = *cursor;
+        uint64_t value = 0;
+        for (unsigned i = 0; i < 10; ++i) {
+            const uint8_t byte = p[i];
+            if (i == 9 && byte > 1) throw std::runtime_error("invalid SST query varint");
+            value |= static_cast<uint64_t>(byte & 0x7f) << (7 * i);
+            if ((byte & 0x80) == 0) { *cursor = p + i + 1; return value; }
+        }
+        throw std::runtime_error("invalid SST query varint");
+    }
+
     void Refill() {
         offset_ += position_;
         position_ = size_ = 0;
@@ -742,10 +776,10 @@ private:
             throw std::runtime_error("truncated SST query record");
         }
         const size_t length = static_cast<size_t>(
-            std::min<uint64_t>(buffer_.size(), end_ - offset_));
+            std::min<uint64_t>(capacity_, end_ - offset_));
         ssize_t count;
         do {
-            count = ::pread(file_->fd(), buffer_.data(), length,
+            count = ::pread(file_->fd(), buffer_.get(), length,
                             static_cast<off_t>(offset_));
         } while (count < 0 && errno == EINTR);
         if (count < 0) {
@@ -765,7 +799,9 @@ private:
     size_t size_{0};
     // A reader is confined to one indexed series chunk. Short chunks cannot
     // use a full 8 KiB buffer; allocating one per source amplifies fan-out RSS.
-    std::vector<char> buffer_;
+    // new char[] leaves the bytes uninitialized: pread fills before any read.
+    size_t capacity_;
+    std::unique_ptr<char[]> buffer_;
 };
 
 // 每个输入 SST 只持有固定缓冲和当前点；跨 series 复用文件描述符。
@@ -2826,9 +2862,14 @@ Status Engine::WriteBatch(const std::vector<DataPoint>& points,
 
 Status Engine::Scan(const std::vector<uint64_t>& series_ids, int64_t start,
                     int64_t end, std::unique_ptr<Cursor>* cursor) const {
-    return ScanImpl(series_ids, start, end, false, cursor);
+    // Small id lists keep the original code path; duplicates do not matter
+    // for the choice because both paths deduplicate.
+    return series_ids.size() > 8
+        ? ScanImpl<true>(series_ids, start, end, false, cursor)
+        : ScanImpl<false>(series_ids, start, end, false, cursor);
 }
 
+template <bool kMulti>
 Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
                         int64_t end, bool series_major, std::unique_ptr<Cursor>* cursor) const try {
     if (!cursor) return Status::Error("cursor output is null");
@@ -2958,20 +2999,27 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
         int64_t start{};
         int64_t end{};
         bool single_series_disjoint{false};
+        bool series_major{false};
     };
 
     auto state = std::make_shared<StreamState>();
     state->view = view;
     state->start = start;
     state->end = end;
+    if constexpr (kMulti) state->series_major = series_major;
+    else (void)series_major;
 
     // One descriptor per SST per Scan, shared by all selected series. Each
     // QueryReader keeps its own byte range and buffer; pread is positionless.
     std::unordered_map<const SstableMetadata*, std::shared_ptr<QueryFile>> query_files;
-    auto unique_series = series_ids;
-    if (!std::is_sorted(unique_series.begin(), unique_series.end()))
-        std::sort(unique_series.begin(), unique_series.end());
-    unique_series.erase(std::unique(unique_series.begin(), unique_series.end()), unique_series.end());
+    // The multi-series path needs random access and avoids per-id tree nodes.
+    using SeriesSet = std::conditional_t<kMulti, std::vector<uint64_t>, std::set<uint64_t>>;
+    SeriesSet unique_series(series_ids.begin(), series_ids.end());
+    if constexpr (kMulti) {
+        if (!std::is_sorted(unique_series.begin(), unique_series.end()))
+            std::sort(unique_series.begin(), unique_series.end());
+        unique_series.erase(std::unique(unique_series.begin(), unique_series.end()), unique_series.end());
+    }
     // The same series may live in the active MemTable and in one or more
     // frozen (flushing) MemTables, so emit one source per generation. The
     // k-way merge below orders them by (timestamp, series_id) and picks the
@@ -2994,11 +3042,11 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
         source->max_timestamp = (*memtable)[mem_end - 1].point.timestamp_ms;
         state->sources.push_back(std::move(source));
     };
-    const int64_t effective_start = std::max(start, view.cutoff);
     // Pay one pass over file metadata rather than one pass for every selected id.
     // Keep tiny lookups allocation-free and retain the lease for every file.
     std::vector<decltype(view.sstables)> by_shard;
-    if (unique_series.size() > 8 && !view.sstables.empty()) {
+    if (kMulti && unique_series.size() > 8 && !view.sstables.empty()) {
+        const int64_t effective_start = std::max(start, view.cutoff);
         by_shard.resize(view.shards.size());
         for (const auto& table : view.sstables)
             if (table->max_timestamp >= effective_start && table->min_timestamp < end)
@@ -3010,7 +3058,8 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
         for (const auto& frozen : view.immutables) {
             add_memtable_source(frozen[shard_id], series_id);
         }
-        const auto& files = by_shard.empty() ? view.sstables : by_shard[shard_id];
+        const int64_t effective_start = std::max(start, view.cutoff);
+        const auto& files = (kMulti && !by_shard.empty()) ? by_shard[shard_id] : view.sstables;
         for (const auto& sstable : files) {
             if (effective_start >= end) break;
             if (sstable->shard_id != shard_id) continue;
@@ -3068,12 +3117,14 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
     // preserving the original disjoint single-series machine-code path.
     const auto make_cursor = [&](auto& chosen_heap) {
     auto* heap_ptr = &chosen_heap;
-    auto advance = [state, heap_ptr](size_t index) {
+    // Decodes the next visible point of one source. The merge paths push it
+    // into the heap; the disjoint single-series path consumes it directly,
+    // because that heap would never hold more than one element.
+    auto fetch = [state](size_t index, Item& item) -> bool {
         auto& source = *state->sources[index];
         const int64_t cutoff = state->view.cutoff;
         const CommitVersion visible = state->view.version;
         while (true) {
-            Item item;
             item.source = index;
             item.series_id = source.series_id;
             if (source.memtable) {
@@ -3081,18 +3132,17 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
                        (*source.memtable)[source.mem_index].version > visible) {
                     ++source.mem_index;
                 }
-                if (source.mem_index >= source.mem_end) return;
+                if (source.mem_index >= source.mem_end) return false;
                 const auto& point = (*source.memtable)[source.mem_index++];
                 item.timestamp = point.point.timestamp_ms;
                 item.value = point.point.value;
                 item.version = point.version;
-                heap_ptr->push(item);
-                return;
+                return true;
             }
             if (source.remaining == 0) {
                 // Encoded sources advance page by page, seeking past pages that
                 // do not intersect [start, end) (or are fully expired).
-                if (source.raw || !source.pages) return;
+                if (source.raw || !source.pages) return false;
                 // series chunk 内点按时间递增，页 max_timestamp 单调不减。
                 // 从当前位置二分跳过所有在 max(start, cutoff) 之前结束的页；
                 // 首个候选页若已越过 end，后续页同样不可能命中，提前终止。
@@ -3108,7 +3158,7 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
                 source.page_index = static_cast<size_t>(first - pages.begin());
                 if (first == pages.end() || first->min_timestamp >= state->end) {
                     source.page_index = pages.size();
-                    return;
+                    return false;
                 }
                 const auto& page = *first;
                 ++source.page_index;
@@ -3142,7 +3192,7 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
                             sizeof(CommitVersion));
                 if (timestamp >= state->end) {
                     source.remaining = 0;
-                    return;
+                    return false;
                 }
                 if (timestamp < state->start || timestamp < cutoff ||
                     version > visible) {
@@ -3151,18 +3201,21 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
                 item.timestamp = timestamp;
                 item.value = value;
                 item.version = version;
-                heap_ptr->push(item);
-                return;
+                return true;
             }
-            source.file->ReadUvarint();  // series_id 由已校验的索引确定。
-            const uint64_t zigzag_timestamp = source.file->ReadUvarint();
-            const double disk_value = source.file->ReadDouble();
-            const uint64_t disk_version = source.file->ReadUvarint();
+            uint64_t zigzag_timestamp = 0, disk_version = 0;
+            double disk_value = 0;
+            if (!source.file->DecodeRecord(&zigzag_timestamp, &disk_value, &disk_version)) {
+                source.file->ReadUvarint();  // series_id 由已校验的索引确定。
+                zigzag_timestamp = source.file->ReadUvarint();
+                disk_value = source.file->ReadDouble();
+                disk_version = source.file->ReadUvarint();
+            }
             --source.remaining;
             const int64_t timestamp = ZigzagDecode(zigzag_timestamp);
             if (timestamp >= state->end) {
                 source.remaining = 0;
-                return;
+                return false;
             }
             if (timestamp < state->start || timestamp < cutoff ||
                 disk_version > visible) {
@@ -3171,44 +3224,45 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
             item.timestamp = timestamp;
             item.value = disk_value;
             item.version = static_cast<CommitVersion>(disk_version);
-            heap_ptr->push(item);
-            return;
+            return true;
         }
+    };
+    auto advance = [heap_ptr, fetch](size_t index) {
+        Item item;
+        if (fetch(index, item)) heap_ptr->push(item);
     };
     std::vector<std::optional<Item>> first_items;
     if (state->single_series_disjoint) {
         first_items.resize(state->sources.size());
         for (size_t i = 0; i < state->sources.size(); ++i) {
-            advance(i);
-            if (!heap_ptr->empty()) {
-                first_items[i] = heap_ptr->top();
-                heap_ptr->pop();
-            }
+            Item item;
+            if (fetch(i, item)) first_items[i] = item;
         }
-    } else if (!series_major) {
+    } else if (!kMulti || !state->series_major) {
         for (size_t i = 0; i < state->sources.size(); ++i) advance(i);
     }
 
     return std::make_unique<Cursor>(
-        [state, heap_ptr, advance, series_major, first_items = std::move(first_items),
+        [state, heap_ptr, advance, fetch, first_items = std::move(first_items),
+         lookahead = Item{}, have_lookahead = false,
          source_index = size_t{0}]() mutable
             -> std::optional<DataPoint> {
             if (state->single_series_disjoint) {
+                // Sources are time-ordered and disjoint: emit one source to
+                // exhaustion, prefetching its next point before returning as
+                // before, so decode errors still surface in the same call.
                 while (source_index < state->sources.size()) {
+                    Item best;
                     if (first_items[source_index]) {
-                        const Item best = *first_items[source_index];
+                        best = *first_items[source_index];
                         first_items[source_index].reset();
-                        advance(best.source);
-                        return DataPoint{best.series_id, best.timestamp,
-                                         best.value};
-                    }
-                    if (heap_ptr->empty()) {
+                    } else if (have_lookahead) {
+                        best = lookahead;
+                    } else {
                         ++source_index;
                         continue;
                     }
-                    const Item best = heap_ptr->top();
-                    heap_ptr->pop();
-                    advance(best.source);
+                    have_lookahead = fetch(best.source, lookahead);
                     return DataPoint{best.series_id, best.timestamp,
                                      best.value};
                 }
@@ -3216,10 +3270,13 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
             }
             // Sources were appended in series order. One snapshot and one scan
             // permit suffice; overlapping generations still use normal MVCC merge.
-            while (series_major && heap_ptr->empty() && source_index < state->sources.size()) {
-                const auto id = state->sources[source_index]->series_id;
-                do { advance(source_index++); } while (source_index < state->sources.size() &&
-                    state->sources[source_index]->series_id == id);
+            if constexpr (kMulti) {
+                while (state->series_major && heap_ptr->empty() &&
+                       source_index < state->sources.size()) {
+                    const auto id = state->sources[source_index]->series_id;
+                    do { advance(source_index++); } while (source_index < state->sources.size() &&
+                        state->sources[source_index]->series_id == id);
+                }
             }
             if (heap_ptr->empty()) return std::nullopt;
             Item best = heap_ptr->top();
@@ -3268,7 +3325,9 @@ Status Engine::Aggregate(const std::vector<uint64_t>& series_ids, int64_t start,
     const bool series_major = series_ids.size() > 1 && windows > 0 &&
         windows <= kMemoryRows / series_ids.size();
     std::unique_ptr<Cursor> scan;
-    auto status = ScanImpl(series_ids, start, end, series_major, &scan);
+    auto status = series_major
+        ? ScanImpl<true>(series_ids, start, end, true, &scan)
+        : Scan(series_ids, start, end, &scan);
     if (!status.ok) return status;
     struct Bucket {
         uint64_t count{0};

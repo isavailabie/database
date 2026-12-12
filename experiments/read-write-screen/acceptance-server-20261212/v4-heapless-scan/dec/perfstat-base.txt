@@ -1,0 +1,15 @@
+# started on Sat Dec 12 10:08:57 2026
+
+
+ Performance counter stats for 'dec/decode-base dec/db 250000 5':
+
+        1903380154      cycles:u                                                              
+        4689510807      instructions:u                   #    2.46  insn per cycle            
+           1541213      L1-dcache-load-misses:u                                               
+
+       0.718534664 seconds time elapsed
+
+       0.645090000 seconds user
+       0.064168000 seconds sys
+
+
