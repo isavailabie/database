@@ -338,6 +338,7 @@ public:
     size_t capacity() const { return points_.capacity(); }
     bool empty() const { return points_.empty(); }
     const VersionedPoint& front() const { return points_.front(); }
+    const VersionedPoint& back() const { return points_.back(); }
     const VersionedPoint& operator[](size_t index) const { return points_[index]; }
     auto begin() const { return points_.begin(); }
     auto end() const { return points_.end(); }
@@ -400,11 +401,22 @@ struct ShardData {
 struct ReadView {
     CommitVersion version{};
     int64_t cutoff{std::numeric_limits<int64_t>::min()};
+    // Large queries keep the original whole-shard snapshot. Small queries use
+    // the per-series snapshot below so a concurrent commit cannot be forced to
+    // copy an entire shard's series map merely because one reader is active.
+    // The per-series form pins exactly the SeriesPoints buffers the query
+    // needs; writes to any other series remain in-place.
     std::vector<std::shared_ptr<const ShardData>> shards;
     // MemTables frozen by an in-flight flush. Their points are not in any
     // SSTable yet, so a reader must merge them with the active shards until
     // the flush publishes the manifest that covers them.
     std::vector<std::vector<std::shared_ptr<const ShardData>>> immutables;
+    bool per_series{false};
+    // For query series i, its MemTable generations are in
+    // memtable_buffers[memtable_offsets[i] .. memtable_offsets[i + 1]).
+    // Buffers are ordered active first, then frozen generations.
+    std::vector<std::shared_ptr<const SeriesPoints>> memtable_buffers;
+    std::vector<size_t> memtable_offsets;
     std::vector<std::shared_ptr<const SstableMetadata>> sstables;
 };
 
@@ -1146,20 +1158,65 @@ struct Engine::Impl {
         return value % options.shard_count;
     }
 
-    ReadView ViewLocked() const {
+    ReadView ViewLocked(const std::vector<uint64_t>& query_series,
+                        int64_t start, int64_t end) const {
         ReadView view;
         // Only fully applied batches are visible: a reader never observes half
         // of a cross-shard commit.
         view.version = visible_version;
         view.cutoff = cutoff;
-        view.shards.reserve(shards.size());
-        for (size_t i = 0; i < shards.size(); ++i) {
-            std::lock_guard lock(*shard_mutex[i]);
-            view.shards.push_back(shards[i]);
-        }
-        view.immutables.reserve(immutable_shards.size());
-        for (const auto& frozen : immutable_shards) {
-            view.immutables.emplace_back(frozen.begin(), frozen.end());
+        // Small-query snapshots pin only the queried series. This keeps a
+        // concurrent commit from copying the whole series map of a shard just
+        // because a single reader is active (the common mixed workload).
+        // Large queries keep the whole-shard snapshot: walking thousands of
+        // selected series through every generation would add metadata work to
+        // read-heavy scans that already touch all shards and files.
+        constexpr size_t kPerSeriesSnapshotLimit = 1024;
+        if (query_series.size() <= kPerSeriesSnapshotLimit) {
+            view.per_series = true;
+            view.memtable_offsets.resize(query_series.size() + 1);
+            view.memtable_buffers.reserve(
+                query_series.size() * (1 + immutable_shards.size()));
+            const int64_t effective_start = std::max(start, view.cutoff);
+            const auto intersects = [&](const std::shared_ptr<const SeriesPoints>& points) {
+                // Buffers whose current range does not intersect the query do
+                // not need to be pinned. This matters for historical/narrow
+                // reads while writes are appending to an active MemTable: the
+                // view must not force a COW of a buffer it will never read.
+                return points && !points->empty() &&
+                       points->front().point.timestamp_ms < end &&
+                       points->back().point.timestamp_ms >= effective_start;
+            };
+            for (size_t i = 0; i < query_series.size(); ++i) {
+                const uint64_t series_id = query_series[i];
+                const size_t shard_id = ShardFor(series_id);
+                {
+                    std::lock_guard lock(*shard_mutex[shard_id]);
+                    const auto& table = shards[shard_id]->series;
+                    const auto it = table.find(series_id);
+                    if (it != table.end() && intersects(it->second)) {
+                        view.memtable_buffers.push_back(it->second);
+                    }
+                }
+                for (const auto& frozen : immutable_shards) {
+                    const auto& table = frozen[shard_id]->series;
+                    const auto it = table.find(series_id);
+                    if (it != table.end() && intersects(it->second)) {
+                        view.memtable_buffers.push_back(it->second);
+                    }
+                }
+                view.memtable_offsets[i + 1] = view.memtable_buffers.size();
+            }
+        } else {
+            view.shards.reserve(shards.size());
+            for (size_t i = 0; i < shards.size(); ++i) {
+                std::lock_guard lock(*shard_mutex[i]);
+                view.shards.push_back(shards[i]);
+            }
+            view.immutables.reserve(immutable_shards.size());
+            for (const auto& frozen : immutable_shards) {
+                view.immutables.emplace_back(frozen.begin(), frozen.end());
+            }
         }
         for (const auto& sstable : sstable_metadata) {
             view.sstables.push_back(sstable);
@@ -2914,10 +2971,17 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
         ++impl_->active_scans;
         lease->active_scan = true;
     }
+    // The query series set is known before the snapshot is taken. Both scan
+    // paths use a sorted, de-duplicated vector so the snapshot can address
+    // each requested series by position.
+    std::vector<uint64_t> unique_series(series_ids.begin(), series_ids.end());
+    std::sort(unique_series.begin(), unique_series.end());
+    unique_series.erase(std::unique(unique_series.begin(), unique_series.end()),
+                        unique_series.end());
     std::unique_lock lock(impl_->mutex);
     if (impl_->closed || impl_->closing) return Status::Error("engine is closed");
     if (!impl_->storage_error.ok) return impl_->storage_error;
-    lease->view = impl_->ViewLocked();
+    lease->view = impl_->ViewLocked(unique_series, start, end);
     const auto& view = lease->view;
     ++impl_->active_read_views;
     lease->active_view = true;
@@ -3012,23 +3076,13 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
     // One descriptor per SST per Scan, shared by all selected series. Each
     // QueryReader keeps its own byte range and buffer; pread is positionless.
     std::unordered_map<const SstableMetadata*, std::shared_ptr<QueryFile>> query_files;
-    // The multi-series path needs random access and avoids per-id tree nodes.
-    using SeriesSet = std::conditional_t<kMulti, std::vector<uint64_t>, std::set<uint64_t>>;
-    SeriesSet unique_series(series_ids.begin(), series_ids.end());
-    if constexpr (kMulti) {
-        if (!std::is_sorted(unique_series.begin(), unique_series.end()))
-            std::sort(unique_series.begin(), unique_series.end());
-        unique_series.erase(std::unique(unique_series.begin(), unique_series.end()), unique_series.end());
-    }
     // The same series may live in the active MemTable and in one or more
     // frozen (flushing) MemTables, so emit one source per generation. The
     // k-way merge below orders them by (timestamp, series_id) and picks the
     // highest version, so overlapping generations stay correct.
-    const auto add_memtable_source = [&](const std::shared_ptr<const ShardData>& shard,
-                                         uint64_t series_id) {
-        const auto series_it = shard->series.find(series_id);
-        if (series_it == shard->series.end() || !series_it->second) return;
-        const auto& memtable = series_it->second;
+    const auto add_series_source = [&](uint64_t series_id,
+                                       const std::shared_ptr<const SeriesPoints>& memtable) {
+        if (!memtable) return;
         const size_t mem_index = memtable->LowerBoundIndex(
             std::max(start, view.cutoff));
         const size_t mem_end = memtable->LowerBoundIndex(end);
@@ -3042,21 +3096,35 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
         source->max_timestamp = (*memtable)[mem_end - 1].point.timestamp_ms;
         state->sources.push_back(std::move(source));
     };
+    const auto add_memtable_source = [&](const std::shared_ptr<const ShardData>& shard,
+                                         uint64_t series_id) {
+        const auto series_it = shard->series.find(series_id);
+        if (series_it == shard->series.end()) return;
+        add_series_source(series_id, series_it->second);
+    };
     // Pay one pass over file metadata rather than one pass for every selected id.
     // Keep tiny lookups allocation-free and retain the lease for every file.
     std::vector<decltype(view.sstables)> by_shard;
     if (kMulti && unique_series.size() > 8 && !view.sstables.empty()) {
         const int64_t effective_start = std::max(start, view.cutoff);
-        by_shard.resize(view.shards.size());
+        by_shard.resize(impl_->shards.size());
         for (const auto& table : view.sstables)
             if (table->max_timestamp >= effective_start && table->min_timestamp < end)
                 by_shard[table->shard_id].push_back(table);
     }
-    for (const auto series_id : unique_series) {
+    for (size_t series_index = 0; series_index < unique_series.size(); ++series_index) {
+        const uint64_t series_id = unique_series[series_index];
         const size_t shard_id = impl_->ShardFor(series_id);
-        add_memtable_source(view.shards[shard_id], series_id);
-        for (const auto& frozen : view.immutables) {
-            add_memtable_source(frozen[shard_id], series_id);
+        if (view.per_series) {
+            for (size_t i = view.memtable_offsets[series_index];
+                 i < view.memtable_offsets[series_index + 1]; ++i) {
+                add_series_source(series_id, view.memtable_buffers[i]);
+            }
+        } else {
+            add_memtable_source(view.shards[shard_id], series_id);
+            for (const auto& frozen : view.immutables) {
+                add_memtable_source(frozen[shard_id], series_id);
+            }
         }
         const int64_t effective_start = std::max(start, view.cutoff);
         const auto& files = (kMulti && !by_shard.empty()) ? by_shard[shard_id] : view.sstables;
