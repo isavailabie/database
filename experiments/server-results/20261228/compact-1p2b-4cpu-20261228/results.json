@@ -1,0 +1,128 @@
+{
+  "status": "pass",
+  "scope": "capacity",
+  "date": "2026-12-28",
+  "source_commit": "884d588725852d9e8c30e842dd34683d8a598bc8",
+  "points": 1200000000,
+  "cpu_affinity": "0-3",
+  "series": 10000,
+  "batch_points": 32000,
+  "query_ids": 100,
+  "query_range_timestamps": 100000,
+  "query_repeats": 100,
+  "query_points": 10000000,
+  "storage": "tmpfs",
+  "storage_path": "/tmp/gp3-compact.vT7VoTn0/db",
+  "records": [
+    {
+      "label": "capacity-bench",
+      "status": "pass",
+      "command": [
+        "/usr/bin/time",
+        "-v",
+        "-o",
+        "bench.resources",
+        "taskset",
+        "-c",
+        "0-3",
+        "build/tsdb_capacity_bench",
+        "800000000",
+        "400000000",
+        "7200",
+        "/tmp/gp3-compact.vT7VoTn0/db",
+        "--series",
+        "10000",
+        "--query-ids",
+        "100",
+        "--query-range",
+        "100000",
+        "--query-repeats",
+        "100",
+        "--batch-points",
+        "32000"
+      ],
+      "returncode": 0,
+      "wall_seconds": 7610.0,
+      "os_peak_rss_bytes": 328507392,
+      "metrics": {
+        "initial_points": 800000000,
+        "initial_seconds": 296.932760014,
+        "initial_points_per_second": 2694212.6559638656,
+        "growth_points": 400000000,
+        "growth_seconds": 7200.0000649940002,
+        "growth_points_per_second": 55555.555054058648,
+        "total_points": 1200000000,
+        "query_points": 10000000,
+        "query_p50_us": 1137884.9399999999,
+        "query_p95_us": 1140892.7449999999,
+        "query_p99_us": 1141611.344,
+        "rss_bytes": 328507392,
+        "disk_bytes": 18575842340
+      },
+      "checks": {
+        "exit_zero": true,
+        "total_points": true,
+        "growth_duration": true,
+        "rss_within_512_mib": true
+      }
+    },
+    {
+      "label": "capacity-audit",
+      "status": "pass",
+      "command": [
+        "/usr/bin/time",
+        "-v",
+        "-o",
+        "audit.resources",
+        "taskset",
+        "-c",
+        "0-3",
+        "build/tsdb_capacity_audit",
+        "/tmp/gp3-compact.vT7VoTn0/db",
+        "100"
+      ],
+      "returncode": 0,
+      "wall_seconds": 181.42,
+      "os_peak_rss_bytes": 169779200,
+      "metrics": {
+        "verified_points": 1200000000,
+        "open_seconds": 22.445283359000001,
+        "verification_seconds": 47.637734330999997,
+        "query_repeats": 100,
+        "query_points": 10000000,
+        "query_p50_us": 1112797.7959999999,
+        "query_p95_us": 1114855.0930000001,
+        "query_p99_us": 1116101.3909999998,
+        "rss_bytes": 169779200,
+        "cache_state": "after_full_verification"
+      },
+      "checks": {
+        "exit_zero": true,
+        "verified_points": true,
+        "rss_within_512_mib": true
+      }
+    }
+  ],
+  "correctness": {
+    "ctest": {
+      "passed": 13,
+      "total": 13
+    },
+    "official": {
+      "profile": "standard",
+      "passed_cases": 21,
+      "total_cases": 21,
+      "failed_cases": 0,
+      "memory_limit_mib": 512,
+      "cpu_limit_cores": 4,
+      "elapsed_sec": 37.038,
+      "seed": 20261210
+    }
+  },
+  "capacity_checksum_audit": "not_run",
+  "notes": [
+    "The capacity run used /tmp (tmpfs) for the database; its write throughput and this run are not a local-SSD capacity acceptance.",
+    "The capacity checksum audit was not run in this suite; the capacity audit did verify all 1,200,000,000 points.",
+    "Both the 1.2B capacity benchmark and its audit stayed below the 512 MiB process RSS limit."
+  ]
+}

@@ -1,0 +1,23 @@
+	Command being timed: "taskset -c 0-3 build/tsdb_capacity_bench 800000000 400000000 7200 /tmp/gp3-compact.vT7VoTn0/db --series 10000 --query-ids 100 --query-range 100000 --query-repeats 100 --batch-points 32000"
+	User time (seconds): 785.09
+	System time (seconds): 153.84
+	Percent of CPU this job got: 12%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:06:50
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 320808
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 963858
+	Voluntary context switches: 393701
+	Involuntary context switches: 29671
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
