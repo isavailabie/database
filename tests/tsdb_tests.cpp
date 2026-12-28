@@ -1558,6 +1558,123 @@ void TestLargeSeriesStreaming(const std::filesystem::path& path) {
     AssertOk(engine->Close());
 }
 
+// Exercise contiguous reads across refills, a gap between indexed pages,
+// a short tail, and a cutoff advanced while a reader holds the old view.
+void TestPageTails(const std::filesystem::path& path) {
+    Status status;
+    Options opts;
+    opts.enable_background_compaction = false;
+    auto db = Engine::Open(path, opts, &status);
+    AssertOk(status);
+    constexpr int sizes[] = {127, 128, 129, 255, 256, 257};
+    std::vector<DataPoint> batch;
+    for (int n : sizes)
+        for (int i = 0; i < n; ++i)
+            batch.push_back({uint64_t(n), i, double(i)});
+    // A full first page, then overflow the delta or the intra-page span.
+    for (int i = 0; i < 128; ++i) {
+        batch.push_back({500, INT64_MIN + i, double(i)});
+        batch.push_back({501, i, double(i)});
+    }
+    batch.push_back({500, INT64_MAX - 1, 128.0});
+    batch.push_back({501, 128, 128.0});
+    batch.push_back({501, 128 + 8192, 129.0});
+    AssertOk(db->WriteBatch(batch));
+    AssertOk(db->Flush());
+    for (int pass = 0; pass < 2; ++pass) {
+        if (pass) {
+            db = Engine::Open(path, opts, &status);
+            AssertOk(status);
+        }
+        for (int n : sizes) {
+            for (int begin : {0, 1, 126, 127, 128, 255, 256}) {
+                for (int end : {128, 256, 258}) {
+                    if (begin >= end) continue;
+                    std::unique_ptr<Cursor> cursor;
+                    AssertOk(db->Scan({uint64_t(n)}, begin, end, &cursor));
+                    for (int i = begin; i < n && i < end; ++i) {
+                        auto point = cursor->NextPoint();
+                        CHECK(point && point->series_id == uint64_t(n));
+                        CHECK(point->timestamp_ms == i && point->value == double(i));
+                    }
+                    CHECK(!cursor->NextPoint());
+                }
+            }
+        }
+        for (uint64_t id : {500, 501}) {
+            std::unique_ptr<Cursor> cursor;
+            AssertOk(db->Scan({id}, 128, INT64_MAX, &cursor));
+            auto point = cursor->NextPoint();
+            CHECK(point && point->value == 128.0);
+            CHECK(point->timestamp_ms == (id == 500 ? INT64_MAX - 1 : 128));
+            if (id == 501) {
+                point = cursor->NextPoint();
+                CHECK(point && point->timestamp_ms == 8320);
+            }
+            CHECK(!cursor->NextPoint());
+            AssertOk(db->Scan({id}, id == 500 ? INT64_MIN + 5 : 5, 128, &cursor));
+            for (int i = 5; i < 128; ++i) {
+                point = cursor->NextPoint();
+                CHECK(point && point->value == i);
+            }
+            CHECK(!cursor->NextPoint());
+        }
+        AssertOk(db->Close());
+    }
+}
+
+void TestScanPageSpan(const std::filesystem::path& path) {
+    Options opts;
+    opts.shard_count = 4;
+    opts.memtable_max_points = 100000;
+    opts.enable_background_compaction = false;
+    opts.enable_background_gc = false;
+    Status status;
+    auto engine = Engine::Open(path, opts, &status);
+    AssertOk(status);
+    constexpr int n = 2061;
+    std::vector<DataPoint> batch;
+    for (int i = 0; i < n; ++i) {
+        for (uint64_t id = 0; id < 10; ++id) {
+            batch.push_back({id, 3 * i - 3000, double(10 * i + id)});
+        }
+    }
+    AssertOk(engine->WriteBatch(batch));
+    AssertOk(engine->Flush());
+    const auto check = [&](Cursor* cursor, int begin, int finish,
+                           const std::vector<uint64_t>& ids) {
+        for (int i = begin; i < finish; ++i) {
+            for (auto id : ids) {
+                auto p = cursor->NextPoint();
+                CHECK(p && p->series_id == id && p->timestamp_ms == 3 * i - 3000);
+                CHECK(p->value == double(10 * i + id));
+            }
+        }
+        CHECK(!cursor->NextPoint());
+    };
+    for (int pass = 0; pass < 2; ++pass) {
+        std::unique_ptr<Cursor> cursor;
+        AssertOk(engine->Scan({7, 7}, 3 * 127 - 2999, 3 * 128 - 3000, &cursor));
+        check(cursor.get(), 128, 128, {7});
+        AssertOk(engine->Scan({7}, 3 * 127 - 3000, 3 * 1920 - 3000, &cursor));
+        check(cursor.get(), 127, 1920, {7});
+        AssertOk(engine->Scan({9,8,7,6,5,4,3,2,1,0}, 3 * 132 - 2999, 4000, &cursor));
+        check(cursor.get(), 133, n, {0,1,2,3,4,5,6,7,8,9});
+        if (!pass) {
+            AssertOk(engine->Close());
+            engine = Engine::Open(path, opts, &status);
+            AssertOk(status);
+        }
+    }
+    std::unique_ptr<Cursor> old_view, new_view;
+    AssertOk(engine->Scan({3}, -3000, 4000, &old_view));
+    AssertOk(engine->ExpireBefore(3 * 1444 - 3000));
+    AssertOk(engine->Scan({3}, -3000, 4000, &new_view));
+    check(new_view.get(), 1444, n, {3});
+    check(old_view.get(), 0, n, {3});
+    AssertOk(engine->Close());
+}
+
 void TestPageIndexSelectiveScan(const std::filesystem::path& path) {
     Status status;
     auto engine = Engine::Open(path, Options{4, 100000}, &status);
@@ -3699,6 +3816,8 @@ int main(int argc, char** argv) {
         {"crash_recovery_expire", [&] { TestCrashRecoveryExpire(root / "crash_recovery_expire"); }},
         {"torn_wal_tail", [&] { TestTornWalTailRecovery(root / "torn_wal_tail"); }},
         {"concurrent_compaction_stress", [&] { TestConcurrentCompactionStress(root / "concurrent_compaction_stress"); }},
+        {"page_tails", [&] { TestPageTails(root / "page_tails"); }},
+        {"scan_page_span", [&] { TestScanPageSpan(root / "scan_page_span"); }},
         {"page_index_selective_scan", [&] { TestPageIndexSelectiveScan(root / "page_index_selective"); }},
         {"expire_reclaims_idle_capacity", [&] { TestExpireReclaimsIdleCapacity(root / "expire_capacity"); }},
         {"page_index_tail_narrow_scan", [&] { TestPageIndexTailNarrowScan(root / "page_tail"); }},

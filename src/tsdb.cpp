@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <variant>
 #include <atomic>
 #include <chrono>
 #include <cerrno>
@@ -69,10 +70,11 @@ bool SyncData(int fd) {
 // not intersect the query range instead of decoding the whole chunk.
 struct SstablePageIndexEntry {
     uint64_t offset{};
-    uint64_t point_count{};
     int64_t min_timestamp{std::numeric_limits<int64_t>::max()};
     int64_t max_timestamp{std::numeric_limits<int64_t>::min()};
 };
+
+static_assert(sizeof(SstablePageIndexEntry) == 24);
 
 struct SstableIndexEntry {
     uint64_t series_id{};
@@ -81,7 +83,47 @@ struct SstableIndexEntry {
     uint64_t point_count{};
     int64_t min_timestamp{std::numeric_limits<int64_t>::max()};
     int64_t max_timestamp{std::numeric_limits<int64_t>::min()};
-    std::vector<SstablePageIndexEntry> pages;
+    // Per-series deltas, in memory only. A wide series switches losslessly
+    // to full entries. The encoded SST and the 128-record stride are unchanged.
+    static constexpr unsigned offset_bits = 24, time_bits = 27, span_bits = 13;
+    static_assert(offset_bits + time_bits + span_bits == 64);
+    static constexpr uint64_t offset_limit = uint64_t{1} << offset_bits;
+    static constexpr uint64_t time_limit = uint64_t{1} << time_bits;
+    static constexpr uint64_t span_limit = uint64_t{1} << span_bits;
+    using Compact = std::vector<uint64_t>;
+    using Wide = std::vector<SstablePageIndexEntry>;
+    std::variant<Compact, Wide> pages;
+    int64_t page_base{};
+
+    SstablePageIndexEntry Decode(uint64_t bits) const {
+        const auto delta = (bits >> offset_bits) & (time_limit - 1);
+        const auto start = page_base + static_cast<int64_t>(delta);
+        const auto span = bits >> (offset_bits + time_bits);
+        return {offset + (bits & (offset_limit - 1)), start,
+                start + static_cast<int64_t>(span)};
+    }
+    SstablePageIndexEntry Decode(const SstablePageIndexEntry& full) const {
+        return full;
+    }
+    void AddPage(const SstablePageIndexEntry& page) {
+        if (auto* compact = std::get_if<Compact>(&pages)) {
+            if (compact->empty()) page_base = page.min_timestamp;
+            // Unsigned differences also handle timestamps crossing zero.
+            const uint64_t pos = page.offset - offset;
+            const uint64_t delta = uint64_t(page.min_timestamp) - uint64_t(page_base);
+            const uint64_t span = uint64_t(page.max_timestamp) - uint64_t(page.min_timestamp);
+            if (pos < offset_limit && delta < time_limit && span < span_limit) {
+                compact->push_back(pos | (delta << offset_bits) |
+                                   (span << (offset_bits + time_bits)));
+                return;
+            }
+            Wide full;
+            full.reserve(compact->size() + 1);
+            for (auto bits : *compact) full.push_back(Decode(bits));
+            pages = std::move(full);
+        }
+        std::get<Wide>(pages).push_back(page);
+    }
 };
 
 struct SstableMetadata {
@@ -524,7 +566,7 @@ struct SstableWriter {
 
     void FlushPage() {
         if (!have_page) return;
-        metadata.series[page_series].pages.push_back(page);
+        metadata.series[page_series].AddPage(page);
         ++metadata.page_index_entry_count;
         have_page = false;
     }
@@ -575,14 +617,13 @@ struct SstableWriter {
         metadata.min_timestamp = std::min(metadata.min_timestamp, timestamp);
         metadata.max_timestamp = std::max(metadata.max_timestamp, timestamp);
         if (!have_page || page_series != series_id ||
-            page.point_count == kDiskPageRecords) {
+            (entry.point_count - 1) % kDiskPageRecords == 0) {
             FlushPage();
             page = SstablePageIndexEntry{};
             page.offset = record_offset;
             page_series = series_id;
             have_page = true;
         }
-        ++page.point_count;
         page.min_timestamp = std::min(page.min_timestamp, timestamp);
         page.max_timestamp = std::max(page.max_timestamp, timestamp);
         ++count;
@@ -686,16 +727,6 @@ public:
 
     QueryReader(const QueryReader&) = delete;
     QueryReader& operator=(const QueryReader&) = delete;
-
-    void Seek(uint64_t offset, uint64_t end) {
-        end_ = end;
-        if (offset >= offset_ && offset - offset_ <= size_) {
-            position_ = static_cast<size_t>(offset - offset_);
-        } else {
-            offset_ = offset;
-            position_ = size_ = 0;
-        }
-    }
 
     uint64_t ReadUvarint() {
         // Ten available bytes cover every legal uint64 encoding. Preserve
@@ -1218,7 +1249,16 @@ struct Engine::Impl {
                 view.immutables.emplace_back(frozen.begin(), frozen.end());
             }
         }
+        // Filter by immutable file bounds before pinning. Do not look up
+        // individual series in the on-disk index under the global lock.
+        const int64_t lower = std::max(start, view.cutoff);
+        if (query_series.empty() || lower >= end) return view;
+        const bool single = query_series.size() == 1;
+        const size_t shard = single ? ShardFor(query_series.front()) : 0;
+        view.sstables.reserve(sstable_metadata.size());
         for (const auto& sstable : sstable_metadata) {
+            if ((single && sstable->shard_id != shard) ||
+                sstable->max_timestamp < lower || sstable->min_timestamp >= end) continue;
             view.sstables.push_back(sstable);
             ++sstable->refs;
         }
@@ -1819,7 +1859,7 @@ struct Engine::Impl {
             bool have_page = false;
             const auto flush_page = [&]() {
                 if (!have_page) return;
-                result->series[page_series].pages.push_back(page);
+                result->series[page_series].AddPage(page);
                 ++result->page_index_entry_count;
                 have_page = false;
             };
@@ -1851,14 +1891,13 @@ struct Engine::Impl {
                     std::max(result->max_timestamp, timestamp);
 
                 if (!have_page || page_series != series_id ||
-                    page.point_count == kDiskPageRecords) {
+                    (entry.point_count - 1) % kDiskPageRecords == 0) {
                     flush_page();
                     page = SstablePageIndexEntry{};
                     page.offset = record_offset;
                     page_series = series_id;
                     have_page = true;
                 }
-                ++page.point_count;
                 page.min_timestamp = std::min(page.min_timestamp, timestamp);
                 page.max_timestamp = std::max(page.max_timestamp, timestamp);
             }
@@ -3003,11 +3042,6 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
         size_t mem_end{0};
         std::unique_ptr<QueryReader> file;
         uint64_t remaining{0};
-        // Page index of the series chunk (encoded SSTables only). Drives
-        // seeking past pages whose time range misses the query.
-        const std::vector<SstablePageIndexEntry>* pages{nullptr};
-        size_t page_index{0};
-        uint64_t file_end{0};
         // Legacy raw (fixed record) SSTables are still readable.
         bool raw{false};
     };
@@ -3056,7 +3090,8 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
         }
     };
     struct StreamState {
-        ReadView view;
+        // ScanLease owns the pinned buffers/files for the cursor lifetime.
+        CommitVersion visible{};
         std::vector<std::shared_ptr<Source>> sources;
         std::priority_queue<Item, std::vector<Item>, ItemGreater> heap;
         ScanHeap merge_heap;
@@ -3067,8 +3102,8 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
     };
 
     auto state = std::make_shared<StreamState>();
-    state->view = view;
-    state->start = start;
+    state->visible = view.version;
+    state->start = std::max(start, view.cutoff);
     state->end = end;
     if constexpr (kMulti) state->series_major = series_major;
     else (void)series_major;
@@ -3106,11 +3141,9 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
     // Keep tiny lookups allocation-free and retain the lease for every file.
     std::vector<decltype(view.sstables)> by_shard;
     if (kMulti && unique_series.size() > 8 && !view.sstables.empty()) {
-        const int64_t effective_start = std::max(start, view.cutoff);
         by_shard.resize(impl_->shards.size());
         for (const auto& table : view.sstables)
-            if (table->max_timestamp >= effective_start && table->min_timestamp < end)
-                by_shard[table->shard_id].push_back(table);
+            by_shard[table->shard_id].push_back(table);
     }
     for (size_t series_index = 0; series_index < unique_series.size(); ++series_index) {
         const uint64_t series_id = unique_series[series_index];
@@ -3140,28 +3173,39 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
             source->series_id = series_id;
             source->min_timestamp = std::max(entry.min_timestamp, effective_start);
             source->max_timestamp = std::min(entry.max_timestamp, end - 1);
-            source->file_end = entry.offset + entry.byte_length;
+            uint64_t offset = entry.offset;
+            uint64_t limit = entry.offset + entry.byte_length;
+            source->remaining = entry.point_count;
+            source->raw = sstable->encoding != kEncodedSstableMagic;
+            if (!source->raw && (effective_start > entry.min_timestamp ||
+                                 end <= entry.max_timestamp)) {
+                // A series is contiguous and ordered. Locate the intersecting
+                // pages once, then let pread span adjacent pages. Never read
+                // past the selected interval or into the following series.
+                const bool found = std::visit([&](const auto& pages) {
+                    const auto first = std::lower_bound(pages.begin(), pages.end(),
+                        effective_start, [&](const auto& page, int64_t t) {
+                            return entry.Decode(page).max_timestamp < t;
+                        });
+                    if (first == pages.end() || entry.Decode(*first).min_timestamp >= end) return false;
+                    const auto after = std::lower_bound(first + 1, pages.end(),
+                        end, [&](const auto& page, int64_t t) {
+                            return entry.Decode(page).min_timestamp < t;
+                        });
+                    offset = entry.Decode(*first).offset;
+                    if (after != pages.end()) limit = entry.Decode(*after).offset;
+                    // Both Flush and Open build full pages except for the tail.
+                    const auto skipped = static_cast<uint64_t>(first - pages.begin()) * kDiskPageRecords;
+                    source->remaining = after == pages.end()
+                        ? entry.point_count - skipped
+                        : static_cast<uint64_t>(after - first) * kDiskPageRecords;
+                    return true;
+                }, entry.pages);
+                if (!found) continue;
+            }
             auto [file, inserted] = query_files.try_emplace(sstable.get());
             if (inserted) file->second = std::make_shared<QueryFile>(sstable->path);
-            source->file = std::make_unique<QueryReader>(
-                file->second, entry.offset, source->file_end);
-            if (sstable->encoding == kEncodedSstableMagic) {
-                // A range that covers the whole chunk decodes sequentially; only
-                // selective ranges pay for page traversal/seeking.
-                const bool full_range =
-                    start <= entry.min_timestamp && end > entry.max_timestamp;
-                if (full_range) {
-                    source->remaining = entry.point_count;
-                    source->pages = nullptr;
-                } else {
-                    source->remaining = 0;
-                    source->pages = &entry.pages;
-                    source->page_index = 0;
-                }
-            } else {
-                source->raw = true;
-                source->remaining = entry.point_count;
-            }
+            source->file = std::make_unique<QueryReader>(file->second, offset, limit);
             state->sources.push_back(std::move(source));
         }
     }
@@ -3190,8 +3234,7 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
     // because that heap would never hold more than one element.
     auto fetch = [state](size_t index, Item& item) -> bool {
         auto& source = *state->sources[index];
-        const int64_t cutoff = state->view.cutoff;
-        const CommitVersion visible = state->view.version;
+        const CommitVersion visible = state->visible;
         while (true) {
             item.source = index;
             item.series_id = source.series_id;
@@ -3207,37 +3250,7 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
                 item.version = point.version;
                 return true;
             }
-            if (source.remaining == 0) {
-                // Encoded sources advance page by page, seeking past pages that
-                // do not intersect [start, end) (or are fully expired).
-                if (source.raw || !source.pages) return false;
-                // series chunk 内点按时间递增，页 max_timestamp 单调不减。
-                // 从当前位置二分跳过所有在 max(start, cutoff) 之前结束的页；
-                // 首个候选页若已越过 end，后续页同样不可能命中，提前终止。
-                const auto& pages = *source.pages;
-                const int64_t threshold = std::max(state->start, cutoff);
-                const auto begin = pages.begin() +
-                    static_cast<std::ptrdiff_t>(source.page_index);
-                const auto first = std::lower_bound(
-                    begin, pages.end(), threshold,
-                    [](const SstablePageIndexEntry& page, int64_t value) {
-                        return page.max_timestamp < value;
-                    });
-                source.page_index = static_cast<size_t>(first - pages.begin());
-                if (first == pages.end() || first->min_timestamp >= state->end) {
-                    source.page_index = pages.size();
-                    return false;
-                }
-                const auto& page = *first;
-                ++source.page_index;
-                // 窄查询预读截止于选中页，不把后续未命中页带入缓冲。
-                const uint64_t page_end =
-                    source.page_index < pages.size()
-                        ? pages[source.page_index].offset
-                        : source.file_end;
-                source.file->Seek(page.offset, page_end);
-                source.remaining = page.point_count;
-            }
+            if (source.remaining == 0) return false;
             if (source.raw) {
                 constexpr size_t kRecord = sizeof(uint64_t) + sizeof(int64_t) +
                                            sizeof(double) + sizeof(CommitVersion);
@@ -3262,7 +3275,7 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
                     source.remaining = 0;
                     return false;
                 }
-                if (timestamp < state->start || timestamp < cutoff ||
+                if (timestamp < state->start ||
                     version > visible) {
                     continue;
                 }
@@ -3285,7 +3298,7 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
                 source.remaining = 0;
                 return false;
             }
-            if (timestamp < state->start || timestamp < cutoff ||
+            if (timestamp < state->start ||
                 disk_version > visible) {
                 continue;
             }
@@ -3299,43 +3312,36 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
         Item item;
         if (fetch(index, item)) heap_ptr->push(item);
     };
-    std::vector<std::optional<Item>> first_items;
+    auto release = [lease = std::move(lease), state]() mutable {
+        // Cursor destroys the generator before releasing the view and gate.
+        state.reset();
+        lease.reset();
+    };
     if (state->single_series_disjoint) {
-        first_items.resize(state->sources.size());
+        // Prime every source as before so the first decode errors surface in
+        // Scan. Each source then reuses its own slot for one-point lookahead.
+        std::vector<Item> pending;
+        pending.reserve(state->sources.size());
         for (size_t i = 0; i < state->sources.size(); ++i) {
             Item item;
-            if (fetch(i, item)) first_items[i] = item;
+            if (fetch(i, item)) pending.push_back(item);
         }
-    } else if (!kMulti || !state->series_major) {
+        return std::make_unique<Cursor>(
+            [fetch, pending = std::move(pending), next = size_t{0}]() mutable
+                -> std::optional<DataPoint> {
+                if (next == pending.size()) return std::nullopt;
+                auto& item = pending[next];
+                const DataPoint point{item.series_id, item.timestamp, item.value};
+                if (!fetch(item.source, item)) ++next;
+                return point;
+            }, std::move(release));
+    }
+    if (!kMulti || !state->series_major) {
         for (size_t i = 0; i < state->sources.size(); ++i) advance(i);
     }
-
     return std::make_unique<Cursor>(
-        [state, heap_ptr, advance, fetch, first_items = std::move(first_items),
-         lookahead = Item{}, have_lookahead = false,
-         source_index = size_t{0}]() mutable
+        [state, heap_ptr, advance, source_index = size_t{0}]() mutable
             -> std::optional<DataPoint> {
-            if (state->single_series_disjoint) {
-                // Sources are time-ordered and disjoint: emit one source to
-                // exhaustion, prefetching its next point before returning as
-                // before, so decode errors still surface in the same call.
-                while (source_index < state->sources.size()) {
-                    Item best;
-                    if (first_items[source_index]) {
-                        best = *first_items[source_index];
-                        first_items[source_index].reset();
-                    } else if (have_lookahead) {
-                        best = lookahead;
-                    } else {
-                        ++source_index;
-                        continue;
-                    }
-                    have_lookahead = fetch(best.source, lookahead);
-                    return DataPoint{best.series_id, best.timestamp,
-                                     best.value};
-                }
-                return std::nullopt;
-            }
             // Sources were appended in series order. One snapshot and one scan
             // permit suffice; overlapping generations still use normal MVCC merge.
             if constexpr (kMulti) {
@@ -3362,11 +3368,7 @@ Status Engine::ScanImpl(const std::vector<uint64_t>& series_ids, int64_t start,
             }
             return DataPoint{best.series_id, best.timestamp, best.value};
         },
-        [lease = std::move(lease), state]() mutable {
-            // Cursor 先销毁 generator，再释放 decoder/view，最后归还 gate。
-            state.reset();
-            lease.reset();
-        });
+        std::move(release));
     };
     *cursor = unique_series.size() > 1
         ? make_cursor(state->merge_heap) : make_cursor(state->heap);

@@ -122,7 +122,10 @@ def main():
         log_file = 'ctest-final.log' if directory == 'evidence' else 'ctest.log'
         require((root / directory / exit_file).read_text().strip() == '0', directory + ' CTest failed')
         text = (root / directory / log_file).read_text()
-        require('0 tests failed out of 13' in text and '[77/77]' in text, directory + ' test coverage mismatch')
+        # Older archives have 77 cases. Require the new page-span regression
+        # to have actually run when checking the expanded suite.
+        covered = '[77/77]' in text or ('[78/78]' in text and 'scan_page_span ... ok' in text)
+        require('0 tests failed out of 13' in text and covered, directory + ' test coverage mismatch')
         require('static_fault_injections=50 real_process_crashes=180 fault_injections=230' in text, directory + ' fault coverage mismatch')
     audit = root / 'capacity-audit'
     require((audit / 'audit.exit').read_text().strip() == '0', 'capacity audit failed')
