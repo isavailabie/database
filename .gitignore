@@ -1,13 +1,10 @@
-build/
-out/
+/build/
+/build-*/
+/cmake-build-*/
+/bench-results/
+*.o
+*.a
+*.tmp
+/doc/*.bak
 __pycache__/
 *.pyc
-.vscode/
-.DS_Store
-
-# Local development environment and assistant state (not project deliverables).
-/.clangd
-/docker/
-/start.md
-/.codebuddy/
-/.codewiki/

@@ -1,95 +1,53 @@
-# 课程公开 benchmark
+# Benchmark 与验收
 
-本目录提供 TTL 与统计元数据统一作业的公开评测。`--kind combined` 在一次构建中运行两个功能的专项测试、联合测试和通用性能场景，并执行一轮原生回归。实验要求以课程平台发布的文档为准。
-
-| 目录 | 用途 |
-| --- | --- |
-| `benchmark/` | 课程评测使用本目录检查实验正确性、执行原生回归并测量性能。 |
-| `benchmarks/` | LevelDB 原有的性能测试源码位于此目录，包括 `db_bench` 等程序。 |
-| `third_party/benchmark/` | LevelDB 原有性能测试使用的 Google Benchmark 依赖库位于此目录。 |
-
-课程实验使用 `benchmark/runner.py`。构建选项 `LEVELDB_BUILD_BENCHMARKS=OFF` 关闭 LevelDB 原有的性能测试程序，不影响课程运行器。课程运行器会自行配置和构建测试，无需先编译 `db_bench`。
-
-## 运行公开测试
-
-使用 Linux 或 Windows 的 WSL2 环境，安装 CMake 3.22+、支持 C++17 的编译器和 Python 3.9+。仓库已包含所需依赖源码，无需初始化 Git 子模块。
-
-在仓库根目录执行：
+根目录为当前维护实现。`benchmark/runner.py` 提供 smoke、quick、standard、full 场景；它们不等同于全部课程/容量验收。每轮必须新建输出目录，不覆盖原始记录。
 
 ```bash
-python3 benchmark/runner.py --kind combined --source "$PWD" \
-  --output "$PWD/build/evaluation-combined-quick" --profile quick --jobs 2
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel 4
+ctest --test-dir build --output-on-failure
+python3 benchmark/runner.py --source "$PWD" --output "$PWD/build/eval-quick" --profile quick
 ```
 
-初始 base 可以构建，但尚未实现两个功能，相关测试会失败。完成统一实现后，应通过完整的 `combined` 评测。`--kind ttl` 和 `--kind metadata` 保留用于单项调试，分别通过专项测试不能替代联合验证。
-
-联合测试包括以下场景：
-
-| 场景 | 检查或测量的内容 |
-| --- | --- |
-| `combined_contract` | 测试核对普通写入、TTL 写入、零 TTL 和溢出时的统计，并检查过期本身不会减少记录数。 |
-| `combined_overwrites` | 测试组合覆盖、删除和批量写入，检查读取结果、回收计数与序列号。 |
-| `combined_views` | 测试检查快照和迭代器在过期、回收后的读取结果，以及当前数据库的统计。 |
-| `combined_reopen` | 测试检查 WAL 和 SST 恢复后的有效期、读取结果及统计。 |
-| `combined_gc` | 测试核对过期记录回收前后的精确计数，并检查回收不会推进序列号。 |
-| `combined_concurrent` | 测试在混合写入期间查询统计，检查计数与序列号的一致性。 |
-| `perf_combined_stats_under_write` | 场景测量 TTL 写入期间的统计查询开销及其对写入吞吐的影响。 |
-| `perf_combined_gc` | 场景测量不同过期比例下的回收开销，并核对回收后的统计。 |
-
-| 档位 | 规模参数 N | 写线程数 | 重复次数 |
+| 档位 | 初始点数 | 单场景混合时长 | 重复 |
 | --- | ---: | ---: | ---: |
-| quick | 10,000 | 4 | 1 |
-| standard | 100,000 | 8 | 3 |
+| smoke | 100,000 | 10 s | 1 |
+| quick | 1,000,000 | 60 s | 1 |
+| standard | 10,000,000 | 600 s | 3 |
+| full | 100,000,000 | 3600 s | 1 |
 
-`quick` 适合开发自测，`standard --matrix` 用于规模和性能测量。N 按场景表示键数或操作数。矩阵测试对性能场景比较 N/10 和 N 两种规模，并对适用场景比较单线程与多线程、0%/50%/100% 的 TTL 过期比例。联合性能场景测量 TTL 写入期间的统计查询及过期回收开销。
+runner 的默认 full 不主动过期，不能单独证明并发清理通过。完整一亿点课程阶段用 `scripts/course_acceptance.py`，参数以 `--help` 为准，支持显式 `--batch-points 16000/32000/100000`，脚本缺省 32k。独立 `tsdb_bench` 和容量驱动缺省 16k。混合服务固定约 100 点/请求，不随导入参数改变。
 
-运行器会复制源码后构建，每次必须使用新的输出目录。公开测试检查实验接口和结果，测量普通读写、扫描、打开数据库及实验功能的开销，并默认执行固定版本的原生回归测试。
+## 两种 Flush 配置
 
-`--cases` 可以选择场景进行局部调试，结果中的 `full_suite=false` 表示只选择了部分场景；`--keys`、`--threads`、`--repeat` 和 `--seed` 可以调整参数。`python3 benchmark/runner.py --help` 列出全部参数。
-
-## 查看结果
-
-| 输出文件 | 用途 |
-| --- | --- |
-| `summary.json` | 文件记录 `full_suite`（是否选择该 `--kind` 的全部可运行场景）、整体状态 `status` 及原生回归结果 `regression`。 |
-| `configure.log`、`build.log` | 日志记录配置和编译过程，帮助定位构建失败。 |
-| 场景目录中的 `run.log` | 日志记录具体场景的执行情况，帮助定位功能错误或超时。 |
-| `metrics.csv`、`aggregate.json` | 文件记录已产生的性能指标和重复运行的汇总结果。 |
-
-性能场景的 `append_bytes_during_phase` 统计该阶段成功追加到所有文件的字节数；`manifest_bytes_during_phase` 单独统计成功追加到 MANIFEST 文件的字节数，可用于观察统计检查点和增量日志带来的写入量。它不包括阶段开始前或结束后的后台追加，也不等同于设备层物理写入量。`current_manifest_file_bytes_after_drain` 记录后台工作静止后 `CURRENT` 指向的 MANIFEST 文件大小；`perf_reopen` 可配合不同 `--keys` 参数测量逐键统计元数据随基数增长时的空间和开库成本。
-
-## 与原生 LevelDB 比较
-
-课程使用 Google LevelDB 的固定提交 `7ee830d02b623e8ffe0b95d59a74db1e58da04c5` 作为普通读写的对照基线。基线引擎源码与课程原有对照版本一致。
-
-在仓库根目录下载基线源码；此步骤只需执行一次。运行器使用课程仓库中已包含的依赖，无需初始化基线仓库的子模块：
+`TSDB_DEFAULT_UNLOCKED_FLUSH=OFF` 为库的默认服务配置。导入、容量及公平 bulk 驱动显式开启锁外构建；mixed 驱动显式关闭。两种配置共用一份引擎。测试另一种默认值须使用独立构建目录：
 
 ```bash
-git clone https://github.com/google/leveldb.git ../leveldb-baseline
-git -C ../leveldb-baseline checkout --detach 7ee830d02b623e8ffe0b95d59a74db1e58da04c5
+cmake -S . -B build-unlocked -DCMAKE_BUILD_TYPE=Release -DTSDB_DEFAULT_UNLOCKED_FLUSH=ON
+cmake --build build-unlocked --parallel 4
+ctest --test-dir build-unlocked --output-on-failure
 ```
 
-随后在同一机器上依次运行基线和统一实现，避免同时运行影响性能测量：
+## 容量与公平导入口径
 
 ```bash
-python3 benchmark/runner.py --kind baseline --source ../leveldb-baseline \
-  --output "$PWD/build/evaluation-baseline" --profile standard --matrix --jobs 2
-
-python3 benchmark/runner.py --kind combined --source "$PWD" \
-  --output "$PWD/build/evaluation-combined-standard" --profile standard --matrix --jobs 2
+./build/tsdb_capacity_bench 800000000 400000000 7200 /path/to/fresh-capacity-db \
+  --series 10000 --query-ids 100 --query-range 100000 \
+  --query-repeats 100 --batch-points 16000
 ```
 
-两组评测全部通过后，比较统一实现与基线的共同性能场景：
+每个批大小分别新建库，800M 初始导入后，在 7200 s 内追加 400M。限速增长的平均速率不是最大吞吐；容量初始 `initial_seconds` 不包含最终 drain。
+
+## 正确性和资源门槛
+
+完整验收覆盖均匀/热点一亿点、各一小时 4 写 16 读并发清理、独立逐值模型、异常退出和恢复，以及十二亿点全值和 100 次千万点查询。课程恢复 60 s 门槛对应一亿点，不能与十二亿点 Open 混淆。CPU 固定四个逻辑 CPU、共享主机；512 MiB 按完整 OS 进程峰值 RSS 判定，不是 cgroup 限制，不含页缓存。
+
+## 官方正确性入口
+
+在 Linux 上检出[官方 benchmark](https://github.com/iamrainyday/tsdb-benchmark)，从本项目运行：
 
 ```bash
-python3 benchmark/compare.py build/evaluation-baseline build/evaluation-combined-standard \
-  --output build/comparison-combined.json
+scripts/official_correctness.sh /path/to/tsdb-benchmark /path/to/fresh-result
 ```
 
-比较工具只比较两侧共有的性能场景。TTL、统计查询和联合功能没有原生对应接口，其专项指标直接查看本次评测结果。比较要求两侧评测通过、环境和测量参数匹配，并且输出文件尚不存在。工具给出吞吐比值，不自动给出成绩。
-
-下载源码 ZIP 的用户可以从 Google LevelDB 仓库按上述固定提交下载基线源码，将其解压到仓库之外，再将 `--source` 指向该目录。运行器本身不依赖 Git 历史。
-
-报告应给出三轮测量的中位数和波动。吞吐包含驱动中的数据生成和校验，峰值 RSS 包含测试模型和缓存，并统一以 KiB 报告（Linux 的 `ru_maxrss` 原本为 KiB，macOS 的字节值会转换为 KiB）。
-
-`regression-source/` 仅保存固定版本的原生回归测试文件；`package.json` 提供其校验信息和依赖版本。
+以 standard 全套报告作为功能验收依据，项目内 CTest 保留作回归。最新一次官方 standard 21/21、CTest 13/13 的结果见[根 README](../README.md)和[2026-12-28 结果](../experiments/server-results/20261228/compact-1p2b-4cpu-20261228/README.md)。

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="430" viewBox="0 0 1000 430" role="img" aria-labelledby="title desc">
+  <title id="title">单序列多 SST 扫描 A/B 诊断结果</title>
+  <desc id="desc">500 个 SST、单序列 500 万点、四次完整校验扫描。基线中位数 0.669 秒，快速路径 0.457 秒，约 1.46 倍加速。</desc>
+  <defs><style>text{font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif;fill:#172033}.h{font-size:22px;font-weight:700}.t{font-size:15px;font-weight:650}.s{font-size:13px;fill:#526176}</style></defs>
+  <rect width="1000" height="430" rx="18" fill="#f7f9fc"/>
+  <text x="32" y="44" class="h">专项 A/B：不重叠数据源的单序列全扫描</text>
+  <text x="32" y="72" class="s">500 SST · 5,000,000 点 · 每次 4 遍全量扫描 · 每点校验且 checksum 一致</text>
+  <text x="210" y="138" text-anchor="end" class="t">基线</text>
+  <rect x="235" y="112" width="536" height="44" rx="9" fill="#94a3b8"/>
+  <text x="789" y="141" class="t">0.669 s</text>
+  <text x="210" y="222" text-anchor="end" class="t">顺序扫描路径</text>
+  <rect x="235" y="196" width="366" height="44" rx="9" fill="#3b82f6"/>
+  <text x="619" y="225" class="t">0.457 s</text>
+  <line x1="235" y1="280" x2="835" y2="280" stroke="#64748b" stroke-width="1.5"/>
+  <g class="s">
+    <line x1="235" y1="276" x2="235" y2="286" stroke="#64748b"/><text x="235" y="307" text-anchor="middle">0</text>
+    <line x1="385" y1="276" x2="385" y2="286" stroke="#64748b"/><text x="385" y="307" text-anchor="middle">0.2</text>
+    <line x1="535" y1="276" x2="535" y2="286" stroke="#64748b"/><text x="535" y="307" text-anchor="middle">0.4</text>
+    <line x1="685" y1="276" x2="685" y2="286" stroke="#64748b"/><text x="685" y="307" text-anchor="middle">0.6</text>
+    <line x1="835" y1="276" x2="835" y2="286" stroke="#64748b"/><text x="835" y="307" text-anchor="middle">0.8 秒</text>
+  </g>
+  <rect x="32" y="340" width="936" height="58" rx="11" fill="#eaf2ff"/>
+  <text x="54" y="365" class="t">中位 speedup：1.46×</text>
+  <text x="54" y="386" class="s">该诊断放大高 fan-in 单序列场景；它不是混合读写吞吐，也不能单独代表端到端收益。</text>
+</svg>

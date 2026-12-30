@@ -1,270 +1,444 @@
 #!/usr/bin/env python3
-"""Build immutable source copies and run each workload in a fresh process/database."""
+"""构建源码快照，以独立进程运行 TSDB 基准；mixed 复用对应导入库。
+
+Layout of an output directory (never reused):
+
+    <output>/source/            immutable copy of the submitted tree
+    <output>/build/             Release build of the workload programs
+    <output>/<case>-p<N>-t<T>-r<R>/run.log
+    <output>/metrics.csv        one row per (case, phase, repeat)
+    <output>/aggregate.json     median/min/max over repeats
+    <output>/summary.json       overall status and every run record
+"""
 import argparse
 import csv
-import hashlib
 import json
+import math
 import os
-from pathlib import Path
-import platform
-import resource
 import shutil
-import signal
 import statistics
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-BASE_COMMIT = 'f1f7084b51f033ba5b2225203a0e215126d8142b'
+
 PROFILES = {
-    'quick': dict(keys=10000, threads=4, rounds=4, repeat=1),
-    'standard': dict(keys=100000, threads=8, rounds=8, repeat=3),
+    "smoke": dict(points=100_000, seconds=10, repeat=1),
+    "quick": dict(points=1_000_000, seconds=60, repeat=1),
+    "standard": dict(points=10_000_000, seconds=600, repeat=3),
+    "full": dict(points=100_000_000, seconds=3600, repeat=1),
 }
 
+# case name -> workload program and its switches
+CASES = {
+    "perf_ingest": dict(kind="ingest", hot=False),
+    "perf_ingest_hot": dict(kind="ingest", hot=True),
+    "perf_mixed": dict(kind="mixed", hot=False),
+    "perf_mixed_hot": dict(kind="mixed", hot=True),
+    "perf_recover": dict(kind="recover"),
+}
+
+IGNORED = {".git", ".workbuddy", "build", "bench-results", "__pycache__", ".venv", "out", "experiments", "doc"}
+
+METRIC_FIELDS = [
+    "case", "phase", "points", "batch_points", "threads", "seconds", "repeat", "ops",
+    "ops_per_second", "p50_us", "p95_us", "p99_us", "rss_bytes", "disk_bytes",
+    "wal_bytes",
+]
+
+
 def dump(path, data):
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
-def run(command, log, timeout, cwd=None, env=None, memory_mib=0):
+
+def copy_source(source, dest, extra_ignored=()):
+    def ignore(_, names):
+        return [n for n in names
+                if n in IGNORED or n.startswith("build") or n in extra_ignored]
+    shutil.copytree(source, dest, ignore=ignore)
+
+
+def run(command, log, timeout, cwd):
     start = time.monotonic()
-    with log.open('w') as out:
-        out.write('COMMAND ' + json.dumps([str(x) for x in command]) + '\n')
+    with log.open("w") as out:
+        out.write("COMMAND " + json.dumps([str(x) for x in command]) + "\n")
         out.flush()
-        p = subprocess.Popen([str(x) for x in command], stdout=out, stderr=subprocess.STDOUT,
-                             start_new_session=True, cwd=cwd, env=env,
-                             preexec_fn=(lambda: resource.setrlimit(resource.RLIMIT_AS, (memory_mib<<20, memory_mib<<20))) if memory_mib else None)
+        proc = subprocess.Popen(
+            [str(x) for x in command], stdout=out, stderr=subprocess.STDOUT,
+            start_new_session=True, cwd=cwd,
+        )
         try:
-            code = p.wait(timeout=timeout)
-            status = 'pass' if code == 0 else 'crash' if code < 0 else 'fail'
+            code = proc.wait(timeout=timeout)
+            status = "pass" if code == 0 else "fail"
         except subprocess.TimeoutExpired:
-            try:
-                os.killpg(p.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            p.wait()
-            code, status = p.returncode, 'timeout'
-    return dict(status=status, returncode=code, seconds=time.monotonic()-start, log=str(log))
+            proc.kill()
+            proc.wait()
+            code, status = proc.returncode, "timeout"
+    return dict(status=status, returncode=code,
+                seconds=time.monotonic() - start, log=str(log))
 
-def hashes(path):
-    return {str(p.relative_to(path)): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(path.rglob('*')) if p.is_file() and not p.is_symlink()}
 
-def copy_source(source, dest):
-    ignored = {'.git', 'build', 'out', 'third_party', 'doc', '.github', 'teacher-notes',
-               'benchmark', '.worktrees', 'docs', '__pycache__'}
-    shutil.copytree(source, dest, ignore=lambda _, names: [n for n in names if n in ignored])
-    (dest/'third_party').mkdir(exist_ok=True)
-    for dep in ('googletest', 'benchmark'):
-        target = ROOT/'third_party'/dep
-        if not (target/'CMakeLists.txt').exists():
-            raise RuntimeError('Missing bundled dependencies; extract the complete course package')
-        (dest/'third_party'/dep).symlink_to(target, target_is_directory=True)
+def parse_kv(text):
+    data = {}
+    for token in text.split():
+        if "=" in token:
+            key, value = token.split("=", 1)
+            data[key] = value
+    return data
 
-def package_info():
-    info = json.loads((HERE/'package.json').read_text())
-    if info['baseline_commit'] != BASE_COMMIT:
-        raise RuntimeError('Packaged regression baseline does not match runner')
-    return info
 
-def host_hardware_info():
-    cpuinfo = Path('/proc/cpuinfo')
-    meminfo = Path('/proc/meminfo')
-    if cpuinfo.is_file() and meminfo.is_file():
-        return cpuinfo.read_text().splitlines()[:30], meminfo.read_text()
-    if platform.system() == 'Darwin':
-        cpu = subprocess.check_output(
-            ['sysctl', '-n', 'machdep.cpu.brand_string'], text=True).strip()
-        memory = subprocess.check_output(
-            ['sysctl', '-n', 'hw.memsize'], text=True).strip()
-        return [cpu], 'hw.memsize: ' + memory + ' bytes\n'
-    raise RuntimeError('hardware provenance requires /proc/cpuinfo and /proc/meminfo')
+def number(data, key, default=0.0):
+    try:
+        return float(data.get(key, default))
+    except (TypeError, ValueError):
+        return float(default)
 
-def regression_sources(dest):
-    source = HERE/'regression-source'
-    if hashes(source) != package_info()['regression_files']:
-        raise RuntimeError('Packaged regression sources are missing or modified')
-    shutil.copytree(source, dest)
+
+def rate(ops, seconds):
+    return ops / seconds if seconds else 0.0
+
+
+def metrics_for(case, data):
+    """Translate one workload's key=value line into (phase, metric) rows."""
+    rows = []
+    common = dict(rss_bytes=number(data, "rss_bytes"),
+                  disk_bytes=number(data, "disk_bytes"),
+                  wal_bytes=number(data, "wal_bytes"))
+    if case == "perf_recover":
+        ops = number(data, "recovered_points")
+        seconds = number(data, "open_seconds")
+        rows.append(dict(phase="recover", ops=ops, seconds=seconds,
+                         ops_per_second=rate(ops, seconds),
+                         p50_us=0.0, p95_us=0.0, p99_us=0.0, **common))
+        return rows
+    if case.startswith("perf_ingest"):
+        rows.append(dict(phase="write", batch_points=number(data, "batch_points"),
+                         ops=number(data, "points"),
+                         seconds=number(data, "seconds"),
+                         ops_per_second=number(data, "throughput"),
+                         p50_us=number(data, "write_p50_us"),
+                         p95_us=number(data, "write_p95_us"),
+                         p99_us=number(data, "write_p99_us"), **common))
+        ops = number(data, "recovered_points")
+        seconds = number(data, "recovery_seconds")
+        rows.append(dict(phase="recovery", ops=ops, seconds=seconds,
+                         batch_points=number(data, "batch_points"),
+                         ops_per_second=rate(ops, seconds),
+                         p50_us=0.0, p95_us=0.0, p99_us=0.0, **common))
+        return rows
+    rows.append(dict(phase="write", ops=number(data, "written"),
+                     seconds=number(data, "seconds"),
+                     ops_per_second=number(data, "write_throughput"),
+                     p50_us=number(data, "write_p50_us"),
+                     p95_us=number(data, "write_p95_us"),
+                     p99_us=number(data, "write_p99_us"), **common))
+    rows.append(dict(phase="scan", ops=number(data, "scans"),
+                     seconds=number(data, "seconds"),
+                     ops_per_second=number(data, "scan_throughput"),
+                     p50_us=number(data, "scan_p50_us"),
+                     p95_us=number(data, "scan_p95_us"),
+                     p99_us=number(data, "scan_p99_us"), **common))
+    return rows
+
+
+def variants(case, cfg, matrix, threads):
+    """Scale/thread variants for the matrix run; one variant otherwise."""
+    sizes = sorted({max(1, cfg["points"] // 10), cfg["points"]}) if matrix else [cfg["points"]]
+    thread_counts = sorted({1, threads}) if matrix and case.startswith("perf_mixed") else [threads]
+    return [(size, count) for size in sizes for count in thread_counts]
+
+
+def command_for(case, spec, binary, work, size, threads, seconds,
+                db=None, sample_interval=10.0, batch_points=16000):
+    db = db if db is not None else work / "db"
+    if spec["kind"] == "ingest":
+        cmd = [binary["bench"], size, "--series", 10000,
+               "--batch-points", batch_points, "--path", db]
+        if spec["hot"]:
+            cmd += ["--hot-series", 8, "--hot-fraction", 0.5]
+        return cmd, 3600
+    if spec["kind"] == "mixed":
+        cmd = [binary["mixed"], seconds, "--writers", threads, "--readers", 16,
+               "--path", db, "--keep", "--series", 10000,
+               "--expected-points", size, "--sample-csv", work / "samples.csv",
+               "--sample-interval", sample_interval]
+        if spec["hot"]:
+            cmd += ["--hot"]
+        return cmd, seconds + 600
+    # recover: write without Close, then measure the reopen
+    return [binary["bench"], size, "--batch-points", batch_points,
+            "--crash", "--path", db], 3600
+
+
+def read_payload(log):
+    lines = Path(log).read_text(errors="replace").splitlines()
+    return parse_kv(lines[-1]) if lines else {}
+
+
+def protocol_error(case, data, size):
+    """退出码为零也必须验证有效工作量、恢复完整性及错误计数。"""
+    if case == "perf_recover":
+        required = ("open_seconds", "recovered_points", "wal_bytes", "rss_bytes", "disk_bytes")
+        positive = ("open_seconds", "recovered_points")
+    elif case.startswith("perf_ingest"):
+        required = ("points", "batch_points", "seconds", "throughput", "recovered_points", "recovery_seconds",
+                    "rss_bytes", "disk_bytes", "write_p50_us", "write_p95_us", "write_p99_us")
+        positive = ("points", "batch_points", "seconds", "throughput", "recovery_seconds")
+    else:
+        required = ("written", "seconds", "write_throughput", "scans", "scan_throughput",
+                    "scan_errors", "write_errors", "initial_points", "historical_read_points",
+                    "rss_bytes", "disk_bytes", "write_p50_us", "write_p95_us", "write_p99_us",
+                    "scan_p50_us", "scan_p95_us", "scan_p99_us")
+        positive = ("written", "seconds", "write_throughput", "scans", "scan_throughput",
+                    "historical_read_points")
+    for key in required:
+        try:
+            value = float(data[key])
+        except (KeyError, TypeError, ValueError):
+            return f"缺少或无效指标 {key}"
+        if not math.isfinite(value) or value < 0 or (key in positive and value <= 0):
+            return f"无效指标 {key}={data[key]}"
+    if case.startswith("perf_ingest"):
+        if number(data, "points") != size or number(data, "recovered_points") != size:
+            return "导入或恢复点数不等于请求规模"
+    elif case == "perf_recover":
+        if number(data, "recovered_points") != size:
+            return "恢复点数不等于异常退出前的请求规模"
+    elif (number(data, "initial_points") < size or number(data, "scan_errors") or
+          number(data, "write_errors")):
+        return "混合负载缺少历史数据或存在读写错误"
+    for prefix in ("write", "scan"):
+        keys = [f"{prefix}_p{p}_us" for p in (50, 95, 99)]
+        if all(key in data for key in keys):
+            values = [number(data, key) for key in keys]
+            if values != sorted(values):
+                return f"{prefix} 延迟百分位顺序错误"
+    return None
+
+
+def validate_result(case, result, size):
+    if result["status"] == "pass":
+        payload = read_payload(result["log"])
+        error = protocol_error(case, payload, size)
+        if error:
+            result.update(status="protocol_failure", error=error)
+        else:
+            result["metrics"] = metrics_for(case, payload)
+    return result
+
+
+def execute(case, spec, binary, work, log, size, threads, seconds, timeout,
+            ingest_db=None, sample_interval=10.0, batch_points=16000):
+    preload = None
+    db = ingest_db if ingest_db is not None else work / "db"
+    if spec["kind"] == "mixed" and ingest_db is None:
+        ingest_case = "perf_ingest_hot" if spec["hot"] else "perf_ingest"
+        cmd, limit = command_for(ingest_case, CASES[ingest_case], binary, work,
+                                 size, threads, seconds, batch_points=batch_points)
+        preload = validate_result(ingest_case, run(cmd, work / "ingest.log",
+                                  min(timeout, limit), cwd=work), size)
+        if preload["status"] != "pass":
+            return dict(preload, stage="preload")
+    if spec["kind"] != "recover":
+        cmd, limit = command_for(case, spec, binary, work, size, threads, seconds,
+                                 db=db, sample_interval=sample_interval, batch_points=batch_points)
+        result = run(cmd, log, min(timeout, limit), cwd=work)
+        if spec["kind"] == "mixed":
+            result.update(ingest_db=str(db), samples=str(work / "samples.csv"))
+            if preload is not None:
+                result["preload"] = preload
+        return result
+    # 先异常退出，再校验全部恢复数据，不能以空探针扫描冒充成功。
+    crash_log = log.with_name("crash.log")
+    failure = run([binary["bench"], size, "--batch-points", batch_points,
+                   "--crash", "--path", db],
+                  crash_log, timeout, work)
+    if failure["status"] != "pass":
+        return failure
+    return run([binary["recover"], db, "--expected-points", size], log, timeout, work)
+
 
 def summarize(records, out):
     rows = []
-    for r in records:
-        for m in r.get('metrics', []):
-            rows.append(dict(case=r['case'], seed=r['seed'], keys=r['keys'], threads=r['threads'],
-                             repeat=r['repeat'], expired_percent=r['expired_percent'], **m))
+    for record in records:
+        for metric in record.get("metrics", []):
+            rows.append(dict(case=record["case"], phase=metric["phase"],
+                             points=record["points"],
+                             batch_points=metric.get("batch_points", ""),
+                             threads=record["threads"],
+                             seconds=metric["seconds"], repeat=record["repeat"],
+                             ops=metric["ops"],
+                             ops_per_second=metric["ops_per_second"],
+                             p50_us=metric["p50_us"], p95_us=metric["p95_us"],
+                             p99_us=metric["p99_us"],
+                             rss_bytes=metric["rss_bytes"],
+                             disk_bytes=metric["disk_bytes"],
+                             wal_bytes=metric["wal_bytes"]))
     if rows:
-        with (out/'metrics.csv').open('w') as f:
-            w = csv.DictWriter(f, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+        with (out / "metrics.csv").open("w", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=METRIC_FIELDS)
+            writer.writeheader()
+            writer.writerows(rows)
     groups = {}
     for row in rows:
-        key = (row['case'], row['phase'], row['keys'], row['threads'], row['expired_percent'])
+        key = (row["case"], row["phase"], row["points"], row["threads"])
         groups.setdefault(key, []).append(row)
     aggregate = []
-    for key, vals in sorted(groups.items()):
-        aggregate.append(dict(case=key[0], phase=key[1], keys=key[2], threads=key[3], expired_percent=key[4],
-                              repeats=len(vals),
-                              median_ops_per_second=statistics.median(x['ops_per_second'] for x in vals),
-                              min_ops_per_second=min(x['ops_per_second'] for x in vals),
-                              max_ops_per_second=max(x['ops_per_second'] for x in vals),
-                              median_p99_us=statistics.median(x['p99_us'] for x in vals)))
-    dump(out/'aggregate.json', aggregate)
-
-def select_cases(available, requested):
-    names = requested.split(',') if requested is not None else [
-        name for name in available if not name.endswith('_writer')]
-    if (not names or len(set(names)) != len(names) or
-            any(name not in available or name.endswith('_writer') for name in names)):
-        raise ValueError('Unknown, duplicate, or child-only case selected')
-    return names
-
-
-def case_variants(name, cfg, matrix, expired_percent):
-    if not matrix or not name.startswith('perf_'):
-        return [(cfg['keys'], cfg['threads'], expired_percent)]
-    sizes = sorted({max(1, cfg['keys'] // 10), cfg['keys']})
-    concurrent = name in ('perf_concurrent', 'perf_stats_under_write',
-                          'perf_combined_stats_under_write')
-    threads = sorted({1, cfg['threads']}) if concurrent else [1]
-    ttl_mix = name in ('perf_ttl_mixed', 'perf_combined_stats_under_write',
-                       'perf_combined_gc')
-    ratios = [0, 50, 100] if ttl_mix else [expired_percent]
-    return [(n, t, expiry) for n in sizes for t in threads for expiry in ratios]
+    for key, values in sorted(groups.items()):
+        aggregate.append(dict(
+            case=key[0], phase=key[1], points=key[2], threads=key[3],
+            repeats=len(values),
+            median_seconds=statistics.median(v["seconds"] for v in values),
+            median_ops_per_second=statistics.median(v["ops_per_second"] for v in values),
+            min_ops_per_second=min(v["ops_per_second"] for v in values),
+            max_ops_per_second=max(v["ops_per_second"] for v in values),
+            median_p99_us=statistics.median(v["p99_us"] for v in values),
+            max_rss_bytes=max(v["rss_bytes"] for v in values),
+            max_disk_bytes=max(v["disk_bytes"] for v in values),
+        ))
+    dump(out / "aggregate.json", aggregate)
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--kind', choices=['combined', 'ttl', 'metadata', 'baseline'], required=True,
-                    help='combined runs both feature suites and their integration scenarios')
-    ap.add_argument('--source', type=Path, required=True)
-    ap.add_argument('--output', type=Path, required=True)
-    ap.add_argument('--profile', choices=PROFILES, default='quick')
-    ap.add_argument('--keys', type=int); ap.add_argument('--threads', type=int)
-    ap.add_argument('--rounds', type=int); ap.add_argument('--repeat', type=int)
-    ap.add_argument('--value-bytes', type=int, default=256)
-    ap.add_argument('--seed', type=int, default=7774596)
-    ap.add_argument('--expired-percent', type=int, default=50)
-    ap.add_argument('--timeout', type=int, default=300, help='per workload seconds; conservative operational limit, not a score')
-    ap.add_argument('--build-timeout', type=int, default=300)
-    ap.add_argument('--jobs', type=int, default=4)
-    ap.add_argument('--teacher-suite', type=Path)
-    ap.add_argument('--adapter', type=Path, help='reviewed storage adapter header for a different internal layout')
-    ap.add_argument('--cases', help='comma-separated exact case names; default all except subprocess helpers')
-    ap.add_argument('--skip-regression', action='store_true')
-    ap.add_argument('--memory-mib', type=int, default=0, help='optional workload virtual address-space limit; 0 disables')
-    ap.add_argument('--sanitize', action='store_true', help='ASan/UBSan diagnostic build; not comparable to Release timing')
-    ap.add_argument('--matrix', action='store_true', help='performance at N/10,N and 1,T threads where applicable; TTL expiry 0,50,100')
-    args = ap.parse_args()
-    cfg = PROFILES[args.profile].copy()
-    for key in cfg:
-        if getattr(args,key) is not None: cfg[key] = getattr(args,key)
-    if args.sanitize and args.memory_mib: ap.error('ASan reserves a large virtual address space; do not combine with --memory-mib')
-    if min(cfg.values()) < 1 or args.value_bytes < 16 or args.memory_mib < 0 or not 0 <= args.expired_percent <= 100 or min(args.timeout,args.build_timeout,args.jobs)<1:
-        ap.error('positive sizes/timeouts/jobs required; value-bytes >=16; expiry in [0,100]')
-    src = args.source.resolve(); out = args.output.resolve()
-    if not (src/'CMakeLists.txt').is_file(): ap.error('source must be a LevelDB engine directory')
-    if out.exists(): ap.error('output must be a new directory (existing results are never overwritten)')
-    if out.is_relative_to(src) and not (src == ROOT and out.is_relative_to(ROOT/'build')):
-        ap.error('output must be outside the submitted source tree (repository root may use build/)')
-    ancestor=out.parent
-    while not ancestor.exists():ancestor=ancestor.parent
-    free = shutil.disk_usage(ancestor).free
-    estimate = cfg['keys'] * (args.value_bytes+128) * 12 + (512<<20)
-    if free < estimate: ap.error(f'insufficient free space; conservative estimate {estimate} bytes')
-    out.mkdir(parents=True)
-    records=[]
-    summary=dict(schema_version=1, kind=args.kind, profile=args.profile, config=cfg,
-                 value_bytes=args.value_bytes, seed=args.seed, source=str(src), records=records,
-                 status='running', suite_scope='teacher' if args.teacher_suite else 'public',
-                 selected_cases=args.cases, regression_requested=not args.skip_regression, sanitize=args.sanitize,
-                 memory_limit_mib=args.memory_mib, performance_scoring='ungraded; calibration only')
-    dump(out/'summary.json',summary)
-    try:
-        copy_source(src,out/'source')
-        regression_sources(out/'regression-source')
-        suite = out/'suite'; shutil.copytree(HERE,suite,ignore=shutil.ignore_patterns('__pycache__'))
-        adapter = None
-        if args.adapter:
-            adapter=suite/'common/selected_adapter.h';shutil.copy2(args.adapter,adapter)
-        teacher = None
-        if args.teacher_suite:
-            teacher=out/'teacher-suite';shutil.copytree(args.teacher_suite.resolve(),teacher,ignore=shutil.ignore_patterns('__pycache__'))
-        cpu_info, memory_info = host_hardware_info()
-        dump(out/'provenance.json',dict(source_files=hashes(out/'source'),suite_files=hashes(suite),
-            teacher_files=hashes(teacher) if teacher else {}, regression_files=hashes(out/'regression-source'),
-            baseline_commit=BASE_COMMIT, platform=platform.platform(), python=sys.version,
-            cpu_count=os.cpu_count(),cpu_info=cpu_info,memory_info=memory_info,
-            compiler=subprocess.check_output(['c++','--version'],text=True),
-            cmake=subprocess.check_output(['cmake','--version'],text=True),
-            submodules=json.dumps(package_info()['dependencies'],sort_keys=True)))
-        build=out/'build'
-        configure=['cmake','-S',suite,'-B',build,'-DCMAKE_BUILD_TYPE=Release',
-                   f'-DHW_SOURCE={out/"source"}',f'-DHW_KIND={args.kind}',
-                   f'-DHW_REGRESSION_SOURCE={out/"regression-source"}']
-        if teacher:configure.append(f'-DHW_TEACHER_DIR={teacher}')
-        if adapter:configure.append(f'-DHW_STORAGE_ADAPTER={adapter}')
-        if args.sanitize:
-            configure += ['-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie',
-                          '-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie',
-                          '-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined -no-pie']
-        summary['configure']=run(configure,out/'configure.log',args.build_timeout)
-        if summary['configure']['status']!='pass':
-            summary['status']='configure_failure';return 1
-        summary['build']=run(['cmake','--build',build,'--target','homework_bench','-j',args.jobs],out/'build.log',args.build_timeout)
-        if summary['build']['status']!='pass':summary['status']='build_failure';return 1
-        binary=build/'homework_bench'
-        listing_env=os.environ.copy()
-        if args.sanitize:
-            listing_env.update(ASAN_OPTIONS='detect_leaks=0:halt_on_error=1', UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1')
-        available=subprocess.check_output([binary,'--list'],text=True,env=listing_env,timeout=args.timeout).splitlines()
-        names=select_cases(available,args.cases)
-        summary['available_cases']=[x for x in available if not x.endswith('_writer')]
-        summary['executed_cases']=names
-        summary['full_suite']=set(names)==set(summary['available_cases'])
-        dump(out/'summary.json',summary)
-        for name in names:
-            variants=case_variants(name,cfg,args.matrix,args.expired_percent)
-            for n,t,expiry in variants:
-                for repeat in range(cfg['repeat']):
-                    label=f'{name}-n{n}-t{t}-e{expiry}-r{repeat+1}'
-                    work=out/label;work.mkdir()
-                    cmd=[binary,'--case',name,'--db',work/'db','--keys',n,'--threads',t,
-                         '--rounds',cfg['rounds'],'--value-bytes',args.value_bytes,
-                         '--seed',args.seed+repeat,'--expired-percent',expiry]
-                    print(label,flush=True)
-                    test_env=os.environ.copy()
-                    if args.sanitize:
-                        test_env.update(ASAN_OPTIONS='detect_leaks=0:halt_on_error=1', UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1')
-                    rec=run(cmd,work/'run.log',args.timeout,cwd=work,env=test_env,memory_mib=args.memory_mib)
-                    rec.update(case=name,repeat=repeat+1,seed=args.seed+repeat,keys=n,threads=t,expired_percent=expiry)
-                    payloads=[line[len('HW_RESULT '):] for line in (work/'run.log').read_text(errors='replace').splitlines() if line.startswith('HW_RESULT ')]
-                    if rec['status']=='pass':
-                        if len(payloads)!=1:rec.update(status='protocol_failure',error='missing or duplicate final result')
-                        else:
-                            data=json.loads(payloads[0])
-                            if data.get('case')!=name or data.get('status')!='pass':rec.update(status='protocol_failure',error='invalid final result')
-                            else:rec.update(data)
-                    elif payloads:
-                        data=json.loads(payloads[-1]);rec['error']=data.get('error','case failed')
-                    records.append(rec);dump(out/'summary.json',summary)
-                    # Only our own disposable, successfully validated DB is removed.
-                    if rec['status']=='pass' and (work/'db').exists():shutil.rmtree(work/'db')
-        if not args.skip_regression:
-            summary['regression_build']=run(['cmake','--build',build,'--target','homework_regression','homework_c_regression','homework_env_regression','-j',args.jobs],out/'regression-build.log',args.build_timeout)
-            if summary['regression_build']['status']=='pass':
-                env=os.environ.copy()
-                if args.sanitize:env.update(ASAN_OPTIONS='detect_leaks=0:halt_on_error=1',UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1')
-                env['TEST_TMPDIR']=str(out/'regression-data');Path(env['TEST_TMPDIR']).mkdir()
-                reg_runs=[]
-                for target in ('homework_regression','homework_c_regression','homework_env_regression'):
-                    reg_runs.append(run([build/target,f'--gtest_output=xml:{out/(target+".xml")}'],out/(target+'.log'),max(300,args.timeout),cwd=out,env=env))
-                summary['regression']=dict(status='pass' if all(x['status']=='pass' for x in reg_runs) else 'fail', runs=reg_runs)
-            else:summary['regression']=dict(status='build_failure')
-        summary['status']='pass' if all(r['status']=='pass' for r in records) and summary.get('regression',{}).get('status','pass')=='pass' else 'fail'
-        return 0 if summary['status']=='pass' else 1
-    except Exception as e:
-        summary.update(status='runner_error',error=str(e));return 2
-    finally:
-        summarize(records,out);dump(out/'summary.json',summary)
-        print(json.dumps(dict(status=summary['status'],output=str(out),passed=sum(r['status']=='pass' for r in records),cases=len(records))),flush=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, default=ROOT)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--profile", choices=sorted(PROFILES), default="quick")
+    parser.add_argument("--cases", help="comma-separated case names; default all")
+    parser.add_argument("--points", type=int)
+    parser.add_argument("--seconds", type=int)
+    parser.add_argument("--repeat", type=int)
+    parser.add_argument("--batch-points", type=int, default=16000,
+                        help="import, preload and crash-request size; does not change service writes")
+    parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--matrix", action="store_true",
+                        help="run N/10 and N, and 1 vs T writers for mixed")
+    parser.add_argument("--timeout", type=int, default=4600,
+                        help="per-process seconds")
+    parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--sample-interval", type=float, default=10.0,
+                        help="混合负载 CSV 采样间隔，秒，默认 10")
+    parser.add_argument("--skip-build", action="store_true")
+    args = parser.parse_args()
 
-if __name__=='__main__':sys.exit(main())
+    cfg = PROFILES[args.profile].copy()
+    for key in ("points", "seconds", "repeat"):
+        if getattr(args, key) is not None:
+            cfg[key] = getattr(args, key)
+
+    for key in ("points", "seconds", "repeat"):
+        if cfg[key] <= 0:
+            parser.error(f"--{key} 必须为正整数")
+    cfg["batch_points"] = args.batch_points
+    if args.batch_points <= 0:
+        parser.error("--batch-points must be positive")
+    for key in ("threads", "timeout", "jobs"):
+        if getattr(args, key) <= 0:
+            parser.error(f"--{key} 必须为正整数")
+    if not math.isfinite(args.sample_interval) or not 0.001 <= args.sample_interval <= 86400:
+        parser.error("--sample-interval 必须在 0.001 到 86400 秒之间")
+    names = args.cases.split(",") if args.cases is not None else list(CASES)
+    unknown = [name for name in names if name not in CASES]
+    if unknown:
+        parser.error(f"unknown cases: {', '.join(unknown)}")
+    if len(names) != len(set(names)):
+        parser.error("--cases 不允许重复场景")
+
+    source = args.source.resolve()
+    out = args.output.resolve()
+    if not (source / "CMakeLists.txt").is_file():
+        parser.error("--source must be the TSDB project root")
+    if out.exists():
+        parser.error("--output must be a new directory")
+    out.mkdir(parents=True)
+
+    summary = dict(schema_version=1, profile=args.profile, config=cfg,
+                   source=str(source), status="running", records=[],
+                   matrix=args.matrix, threads=args.threads,
+                   sample_interval=args.sample_interval)
+    dump(out / "summary.json", summary)
+    records = summary["records"]
+    try:
+        extra = set()
+        try:
+            extra = {out.relative_to(source).parts[0]}
+        except ValueError:
+            pass
+        copy_source(source, out / "source", extra)
+        build = out / "build"
+        if not args.skip_build:
+            summary["configure"] = run(
+                ["cmake", "-S", out / "source", "-B", build,
+                 "-DCMAKE_BUILD_TYPE=Release"],
+                out / "configure.log", 600, out)
+            if summary["configure"]["status"] != "pass":
+                summary["status"] = "configure_failure"
+                return 1
+            summary["build"] = run(
+                ["cmake", "--build", build, "--target", "tsdb_bench",
+                 "tsdb_mixed_bench", "tsdb_recover", "-j", args.jobs],
+                out / "build.log", 600, out)
+            if summary["build"]["status"] != "pass":
+                summary["status"] = "build_failure"
+                return 1
+        binary = dict(bench=build / "tsdb_bench",
+                      mixed=build / "tsdb_mixed_bench",
+                      recover=build / "tsdb_recover")
+        for path in binary.values():
+            if not path.is_file():
+                parser.error(f"missing binary {path}")
+
+        summary["executed_cases"] = names
+        summary["full_suite"] = set(names) == set(CASES)
+        dump(out / "summary.json", summary)
+
+        # 对应导入先执行，显式选中它时 mixed 直接复用该库；单选 mixed 则自动预载。
+        ingest_runs = {}
+        ordered_names = sorted(names, key=lambda name: CASES[name]["kind"] != "ingest")
+        for name in ordered_names:
+            spec = CASES[name]
+            for size, threads in variants(name, cfg, args.matrix, args.threads):
+                for repeat in range(cfg["repeat"]):
+                    label = f"{name}-p{size}-t{threads}-r{repeat + 1}"
+                    work = out / label
+                    work.mkdir()
+                    print(label, flush=True)
+                    key = (spec.get("hot", False), size, threads, repeat)
+                    prior = ingest_runs.get(key) if spec["kind"] == "mixed" else None
+                    if prior is not None and prior["status"] != "pass":
+                        result = dict(status="dependency_failure", returncode=None,
+                                      seconds=0, log=prior["log"],
+                                      error="对应 ingest 失败，未运行 mixed")
+                    else:
+                        result = execute(name, spec, binary, work, work / "run.log",
+                                         size, threads, cfg["seconds"], args.timeout,
+                                         ingest_db=Path(prior["db"]) if prior else None,
+                                         sample_interval=args.sample_interval, batch_points=args.batch_points)
+                        validate_result(name, result, size)
+                    result.update(case=name, points=size, threads=threads,
+                                  repeat=repeat + 1)
+                    if spec["kind"] == "ingest":
+                        result["db"] = str(work / "db")
+                        ingest_runs[key] = result
+                    records.append(result)
+                    dump(out / "summary.json", summary)
+        summary["status"] = ("pass" if all(r["status"] == "pass" for r in records)
+                             else "fail")
+        return 0 if summary["status"] == "pass" else 1
+    except Exception as error:  # noqa: BLE001 - report, never hide
+        summary.update(status="runner_error", error=str(error))
+        return 2
+    finally:
+        summarize(records, out)
+        dump(out / "summary.json", summary)
+        print(json.dumps(dict(status=summary["status"], output=str(out),
+                              runs=len(records),
+                              passed=sum(r["status"] == "pass" for r in records))),
+              flush=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
